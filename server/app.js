@@ -1,0 +1,64 @@
+const express = require("express");
+const cors = require("cors");
+const stubTrips = require("./stubTrips");
+const { validateTrip } = require("./tripValidation");
+
+function getCurrentUser(req) {
+  // User Story 1 will supply req.user through its authentication middleware.
+  if (req.user) return req.user;
+
+  // Opt-in local demo only. Never use this as production authentication.
+  if (process.env.NODE_ENV !== "production" && process.env.DEMO_AUTH === "1") {
+    return { id: 999, name: "Demo Driver" };
+  }
+  return null;
+}
+
+function createApp({ trips = stubTrips, currentUser = getCurrentUser } = {}) {
+  const app = express();
+  app.use(cors());
+  app.use(express.json({ limit: "16kb" }));
+
+  app.post("/api/trips", (req, res) => {
+    const user = currentUser(req);
+    if (!user || !Number.isSafeInteger(user.id) || user.id <= 0) {
+      return res.status(401).json({ error: "Sign in to post a trip." });
+    }
+
+    const { errors, trip: fields } = validateTrip(req.body);
+    if (Object.keys(errors).length > 0) {
+      return res.status(400).json({ errors });
+    }
+
+    // Temporary storage until the team's PostgreSQL schema is integrated.
+    const nextId = Math.max(0, ...trips.map((trip) => trip.id)) + 1;
+    const trip = {
+      id: nextId,
+      driver_id: user.id,
+      driver_name: user.name || "UCLA Driver",
+      ...fields,
+      seats_available: fields.seats_total,
+    };
+    trips.push(trip);
+
+    return res.location(`/api/trips/${trip.id}`).status(201).json(trip);
+  });
+
+  // Existing User Story 4 endpoint; also serves newly created trips.
+  app.get("/api/trips/:id", (req, res) => {
+    const id = Number(req.params.id);
+    if (!Number.isSafeInteger(id) || id <= 0) {
+      return res.status(400).json({ error: "Invalid trip id" });
+    }
+
+    const trip = trips.find((item) => item.id === id);
+    if (!trip) {
+      return res.status(404).json({ error: "Trip not found" });
+    }
+    return res.json(trip);
+  });
+
+  return app;
+}
+
+module.exports = { createApp };
