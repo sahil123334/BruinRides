@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useLocation, useParams } from 'react-router-dom'
 
 function TripDetailPage() {
   const { id } = useParams()
+  const { state } = useLocation()
   const [trip, setTrip] = useState(null)
   const [error, setError] = useState('')
 
@@ -35,7 +36,7 @@ function TripDetailPage() {
 
   return (
     <section className="detail-card">
-      <h1>Trip posted</h1>
+      <h1>{state?.posted ? 'Trip posted' : 'Trip details'}</h1>
       <p>{trip.origin} &rarr; {trip.destination}</p>
       <dl className="trip-facts">
         <div><dt>Driver</dt><dd>{trip.driver_name}</dd></div>
@@ -44,7 +45,10 @@ function TripDetailPage() {
         <div><dt>Price per seat</dt><dd>${Number(trip.price).toFixed(2)}</dd></div>
         {trip.notes && <div className="wide"><dt>Notes</dt><dd>{trip.notes}</dd></div>}
       </dl>
-      <Link className="secondary-link" to="/trips/new">Post another trip</Link>
+      <div className="search-actions">
+        <Link className="secondary-link" to="/trips">Browse trips</Link>
+        <Link className="secondary-link" to="/trips/new">Post another trip</Link>
+      </div>
     </section>
   )
 }
