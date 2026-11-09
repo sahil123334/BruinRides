@@ -53,7 +53,7 @@ npm run dev
 On Windows PowerShell, use `$env:DEMO_AUTH = "1"` followed by `npm run dev`
 instead of the single-line `DEMO_AUTH=1 npm run dev` command.
 
-Open the local URL Vite prints (usually http://localhost:5173/trips/new).
+Open the local URL Vite prints (usually http://localhost:5173/trips).
 The frontend proxies `/api` requests to Express on port 3001.
 
 `DEMO_AUTH=1` enables a **fake local driver** so you can test posting a trip
@@ -90,6 +90,38 @@ npm test
 npm run lint
 npm run build
 ```
+
+### User Story 3: Browse and search trips
+
+- `/trips` is the browse page and the default home page. Search by a partial
+  destination (case-insensitive), a departure date, or both. Filters are saved
+  in the URL, including when refreshing or using the browser's Back button.
+- `GET /api/trips?destination=LAX&date=2026-11-25` returns a JSON array of
+  matching trips, earliest departure first. Both filters are optional. Only
+  future trips with open seats are returned; cancelled trips are excluded.
+- Dates use the `America/Los_Angeles` calendar day, including daylight-saving
+  changes. The browse page also displays departures in Los Angeles time.
+- Invalid filters return HTTP 400 with an `errors` object. A valid search with
+  no matches returns HTTP 200 with `[]`; the page shows “No trips found.”
+- Each result links to the existing trip detail page. Posting a trip makes it
+  immediately searchable. Browsing does not require the demo authentication flag.
+- Storage is still in memory. The database integration must preserve these API
+  fields, including converting stored `price_cents` into `price` in dollars
+  and calculating `seats_available` from accepted requests.
+
+The backend tests cover filtering, ordering, validation, timezone boundaries,
+and searching a newly posted trip. Browser tests exercise the real post/search/
+detail flow and simulate loading, server failure, retry, and an outdated response.
+To run them, install dependencies in both `server` and `client`, then:
+
+```bash
+cd client
+npx playwright install chromium  # once per machine/browser update
+npm run test:e2e
+```
+
+The browser suite starts and stops its own local demo backend on port 3001 and
+Vite on port 5174. Stop any existing servers on those ports before running it.
 
 For a normal (non-demo) backend start after authentication is integrated:
 
