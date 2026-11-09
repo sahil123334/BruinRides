@@ -2,6 +2,7 @@ const express = require("express");
 const cors = require("cors");
 const stubTrips = require("./stubTrips");
 const { validateTrip } = require("./tripValidation");
+const { validateSearch, searchTrips } = require("./tripSearch");
 
 function getCurrentUser(req) {
   // User Story 1 will supply req.user through its authentication middleware.
@@ -42,6 +43,14 @@ function createApp({ trips = stubTrips, currentUser = getCurrentUser } = {}) {
     trips.push(trip);
 
     return res.location(`/api/trips/${trip.id}`).status(201).json(trip);
+  });
+
+  app.get("/api/trips", (req, res) => {
+    const { errors, filters } = validateSearch(req.query);
+    if (Object.keys(errors).length > 0) {
+      return res.status(400).json({ errors });
+    }
+    return res.json(searchTrips(trips, filters));
   });
 
   // Existing User Story 4 endpoint; also serves newly created trips.
