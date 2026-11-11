@@ -16,6 +16,15 @@
 .brand span { color: #c28b16; }
 .site-header nav a { color: #1d3b5b; text-decoration: none; }
 .site-header nav a:hover { text-decoration: underline; }
+.site-header nav { display: flex; gap: 16px; }
+
+.search-form { margin-bottom: 28px; }
+.search-actions { display: flex; align-items: center; gap: 20px; flex-wrap: wrap; }
+.trip-list { padding: 0; list-style: none; }
+.trip-summary { border: 1px solid #ddd; border-radius: 4px; padding: 20px; margin-bottom: 16px; }
+.trip-summary h2 { font-size: 20px; margin: 0 0 12px; overflow-wrap: anywhere; }
+.trip-summary h2 a { color: #245d8d; }
+.trip-summary p { margin: 8px 0 0; }
 
 .page-container {
   max-width: 760px;

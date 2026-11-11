@@ -50,7 +50,7 @@ function CreateTripPage() {
         return
       }
 
-      navigate(`/trips/${body.id}`)
+      navigate(`/trips/${body.id}`, { state: { posted: true } })
     } catch {
       setSubmitError('Unable to connect to the server. Please try again.')
     } finally {
