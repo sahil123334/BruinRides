@@ -67,9 +67,9 @@ function BrowseTripsPage() {
     event.preventDefault()
     const values = new FormData(event.currentTarget)
     const params = new URLSearchParams()
-    for (const field of ['destination', 'date', 'max_price', 'min_seats']) {
+    for (const field of ['destination', 'date', 'max_price', 'min_seats', 'sort']) {
       const value = values.get(field).trim()
-      if (value) params.set(field, value)
+      if (value && !(field === 'sort' && value === 'departure')) params.set(field, value)
     }
     setAttempt((previous) => previous + 1)
     setSearchParams(params)
@@ -104,6 +104,16 @@ function BrowseTripsPage() {
               {[1, 2, 3, 4, 5, 6, 7].map((seats) => (
                 <option key={seats} value={seats}>{seats} {seats === 1 ? 'seat' : 'seats'}</option>
               ))}
+            </select>
+          </div>
+        </div>
+        <div className="field-row">
+          <div className="field">
+            <label htmlFor="sort">Sort by</label>
+            <select id="sort" name="sort" defaultValue={searchParams.get('sort') || 'departure'}>
+              <option value="departure">Earliest departure</option>
+              <option value="price_asc">Lowest price</option>
+              <option value="price_desc">Highest price</option>
             </select>
           </div>
         </div>

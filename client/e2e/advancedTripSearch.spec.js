@@ -86,3 +86,38 @@ test('minimum seats combines with price and restores its selection from the URL'
   await expect(page.getByRole('status')).toHaveText('3 trips found')
   expect(new URL(page.url()).searchParams.has('min_seats')).toBe(false)
 })
+
+test('sort selection orders real results and preserves every active filter', async ({ page, request }) => {
+  const destination = 'US12 Sort LAX'
+  await postTrips(request, destination, [
+    { origin: 'Early pickup', departure_time: '2099-06-02T20:00:00Z' },
+    { origin: 'High-price pickup', price: 20 },
+    { origin: 'Free pickup', price: 0, departure_time: '2099-06-02T22:00:00Z' },
+    { origin: 'Over-budget pickup', price: 25 },
+    { origin: 'Small pickup', seats_total: 2, price: 5 },
+  ])
+  await page.goto(`/trips?destination=${encodeURIComponent(destination)}&date=2099-06-02&max_price=20&min_seats=3&sort=price_asc`)
+  const sort = page.getByLabel('Sort by', { exact: true })
+  await expect(sort).toHaveValue('price_asc')
+  const results = page.getByRole('list', { name: 'Available trips' }).getByRole('link')
+  await expect(results).toHaveText([
+    `Free pickup → ${destination}`, `Early pickup → ${destination}`, `High-price pickup → ${destination}`,
+  ])
+
+  for (const [value, origins] of [
+    ['price_desc', ['High-price pickup', 'Early pickup', 'Free pickup']],
+    ['departure', ['Early pickup', 'High-price pickup', 'Free pickup']],
+  ]) {
+    await sort.selectOption(value)
+    await page.getByRole('button', { name: 'Search trips' }).click()
+    await expect(results).toHaveText(origins.map((origin) => `${origin} → ${destination}`))
+    const params = new URL(page.url()).searchParams
+    expect(params.get('destination')).toBe(destination)
+    expect(params.get('date')).toBe('2099-06-02')
+    expect(params.get('max_price')).toBe('20')
+    expect(params.get('min_seats')).toBe('3')
+    expect(params.get('sort') || 'departure').toBe(value)
+    await page.reload()
+    await expect(sort).toHaveValue(value)
+  }
+})
