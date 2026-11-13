@@ -96,3 +96,49 @@ test("GET /api/trips filters by minimum seats and rejects invalid seat counts", 
     assert.ok((await invalid.json()).errors.min_seats);
   }
 });
+
+test("validates supported sort orders and defaults to earliest departure", () => {
+  for (const [value, expected] of [[undefined, "departure"], ["", "departure"], ["departure", "departure"], ["price_asc", "price_asc"], ["price_desc", "price_desc"]]) {
+    const { errors, filters } = validateSearch({ sort: value });
+    assert.deepEqual(errors, {}, String(value));
+    assert.equal(filters.sort, expected);
+  }
+  for (const value of ["price", "random", "PRICE_ASC", ["departure", "price_asc"], {}]) {
+    assert.ok(validateSearch({ sort: value }).errors.sort, JSON.stringify(value));
+  }
+});
+
+test("sorts by price with departure and id tie-breakers without mutating storage", () => {
+  const trips = [
+    trip(4, { departure_time: "2099-06-04T18:00:00Z" }), trip(3), trip(2),
+    trip(5, { price: 20, departure_time: "2099-06-05T18:00:00Z" }),
+    trip(1, { price: 0, departure_time: "2099-06-06T18:00:00Z" }),
+  ];
+  const snapshot = structuredClone(trips);
+  for (const [sort, expected] of [[undefined, [2, 3, 4, 5, 1]], ["departure", [2, 3, 4, 5, 1]], ["price_asc", [1, 2, 3, 4, 5]], ["price_desc", [5, 2, 3, 4, 1]]]) {
+    const filters = validateSearch({ sort }).filters;
+    assert.deepEqual(searchTrips(trips, filters, now).map(({ id }) => id), expected, String(sort));
+    assert.deepEqual(trips, snapshot);
+  }
+});
+
+test("GET /api/trips combines sorting with every filter and rejects unsupported sort orders", async (t) => {
+  const url = await startServer(t, [
+    trip(1, { price: 20, seats_available: 3 }),
+    trip(2, { seats_available: 3, departure_time: "2099-06-04T18:00:00Z" }),
+    trip(3, { price: 5, seats_available: 1 }),
+    trip(4, { seats_available: 3, destination: "Union Station" }),
+    trip(5, { price: 11, seats_available: 3, departure_time: "2099-06-04T18:00:00Z" }),
+  ]);
+  const response = await fetch(`${url}?destination=lax&date=2099-06-04&max_price=15&min_seats=3&sort=price_desc`);
+  assert.equal(response.status, 200);
+  assert.deepEqual((await response.json()).map(({ id }) => id), [5, 2]);
+  for (const query of ["sort=price", "sort=random", "sort=departure&sort=price_asc"]) {
+    const invalid = await fetch(`${url}?${query}`);
+    assert.equal(invalid.status, 400, query);
+    assert.ok((await invalid.json()).errors.sort);
+  }
+  const invalid = await fetch(`${url}?max_price=-1&min_seats=0&sort=random`);
+  assert.equal(invalid.status, 400);
+  assert.deepEqual(Object.keys((await invalid.json()).errors).sort(), ["max_price", "min_seats", "sort"]);
+});

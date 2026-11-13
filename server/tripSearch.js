@@ -40,10 +40,15 @@ function validateSearch(query) {
     }
   }
 
-  return { errors, filters: { destination, date, maxPrice, minSeats } };
+  const sort = query.sort === undefined || query.sort === "" ? "departure" : query.sort;
+  if (!["departure", "price_asc", "price_desc"].includes(sort)) {
+    errors.sort = "Choose earliest departure, lowest price, or highest price.";
+  }
+
+  return { errors, filters: { destination, date, maxPrice, minSeats, sort } };
 }
 
-function searchTrips(trips, { destination, date, maxPrice, minSeats = 1 }, now = Date.now()) {
+function searchTrips(trips, { destination, date, maxPrice, minSeats = 1, sort = "departure" }, now = Date.now()) {
   return trips.filter((trip) => {
     const departure = new Date(trip.departure_time);
     return departure.getTime() > now && trip.seats_available >= minSeats &&
@@ -51,7 +56,12 @@ function searchTrips(trips, { destination, date, maxPrice, minSeats = 1 }, now =
       trip.destination.toLowerCase().includes(destination.toLowerCase()) &&
       (!date || departureDay.format(departure) === date) &&
       (maxPrice === undefined || trip.price <= maxPrice);
-  }).sort((a, b) => new Date(a.departure_time) - new Date(b.departure_time) || a.id - b.id);
+  }).sort((a, b) => {
+    if ((sort === "price_asc" || sort === "price_desc") && a.price !== b.price) {
+      return sort === "price_asc" ? a.price - b.price : b.price - a.price;
+    }
+    return new Date(a.departure_time) - new Date(b.departure_time) || a.id - b.id;
+  });
 }
 
 module.exports = { validateSearch, searchTrips };
