@@ -11,10 +11,12 @@ function TripResults({ query, onRetry }) {
   useEffect(() => {
     const controller = new AbortController()
     fetch(`/api/trips${query ? `?${query}` : ''}`, { signal: controller.signal })
-      .then((response) => {
+      .then(async (response) => {
         if (!response.ok) {
           if (response.status === 400) {
-            throw new Error('Check your destination and date, then search again.', { cause: 400 })
+            const { errors } = await response.json()
+            const message = Object.values(errors || {}).join(' ') || 'Check your search filters, then search again.'
+            throw new Error(message, { cause: 400 })
           }
           throw new Error('Could not load trips. Please try again.')
         }
@@ -39,7 +41,7 @@ function TripResults({ query, onRetry }) {
     </div>
   )
   if (!result.trips) return <p role="status">Loading trips...</p>
-  if (result.trips.length === 0) return <p role="status">No trips found. Try another destination or date.</p>
+  if (result.trips.length === 0) return <p role="status">No trips found. Try different search filters.</p>
 
   return (
     <>
@@ -67,9 +69,9 @@ function BrowseTripsPage() {
     event.preventDefault()
     const values = new FormData(event.currentTarget)
     const params = new URLSearchParams()
-    for (const field of ['destination', 'date']) {
+    for (const field of ['destination', 'date', 'max_price', 'min_seats', 'sort']) {
       const value = values.get(field).trim()
-      if (value) params.set(field, value)
+      if (value && !(field === 'sort' && value === 'departure')) params.set(field, value)
     }
     setAttempt((previous) => previous + 1)
     setSearchParams(params)
@@ -89,6 +91,32 @@ function BrowseTripsPage() {
           <div className="field">
             <label htmlFor="date">Departure date</label>
             <input id="date" name="date" type="date" defaultValue={searchParams.get('date') || ''} />
+          </div>
+        </div>
+        <div className="field-row">
+          <div className="field">
+            <label htmlFor="max_price">Maximum price per seat ($)</label>
+            <input id="max_price" name="max_price" type="number" min="0" max="100" step="0.01"
+              placeholder="Any price" defaultValue={searchParams.get('max_price') || ''} />
+          </div>
+          <div className="field">
+            <label htmlFor="min_seats">Minimum available seats</label>
+            <select id="min_seats" name="min_seats" defaultValue={searchParams.get('min_seats') || ''}>
+              <option value="">Any open seats</option>
+              {[1, 2, 3, 4, 5, 6, 7].map((seats) => (
+                <option key={seats} value={seats}>{seats} {seats === 1 ? 'seat' : 'seats'}</option>
+              ))}
+            </select>
+          </div>
+        </div>
+        <div className="field-row">
+          <div className="field">
+            <label htmlFor="sort">Sort by</label>
+            <select id="sort" name="sort" defaultValue={searchParams.get('sort') || 'departure'}>
+              <option value="departure">Earliest departure</option>
+              <option value="price_asc">Lowest price</option>
+              <option value="price_desc">Highest price</option>
+            </select>
           </div>
         </div>
         <div className="search-actions">
