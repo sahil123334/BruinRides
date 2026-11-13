@@ -109,9 +109,42 @@ npm run build
   fields, including converting stored `price_cents` into `price` in dollars
   and calculating `seats_available` from accepted requests.
 
-The backend tests cover filtering, ordering, validation, timezone boundaries,
-and searching a newly posted trip. Browser tests exercise the real post/search/
-detail flow and simulate loading, server failure, retry, and an outdated response.
+### User Story 12: Sort and advanced filters
+
+- Combine destination and departure date with a maximum price per seat and a
+  minimum number of available seats. Select earliest departure, lowest price,
+  or highest price, then click **Search trips** to apply the search.
+- Filters and sorting are saved in the URL, including through refresh,
+  Back/Forward navigation, and returning from trip details. **Clear filters**
+  resets all fields and returns to earliest-departure order.
+- The same `GET /api/trips` endpoint accepts these additional optional parameters:
+
+| Parameter | Accepted values | Default |
+| --------- | --------------- | ------- |
+| `max_price` | Dollars from 0 to 100, with up to 2 decimal places | No price limit |
+| `min_seats` | Integer from 1 to 7; checks available seats, not total capacity | 1 |
+| `sort` | `departure`, `price_asc`, or `price_desc` | `departure` |
+
+For example:
+
+```text
+GET /api/trips?destination=LAX&date=2026-11-25&max_price=15.50&min_seats=2&sort=price_asc
+```
+
+- Price and seat limits are inclusive; `max_price=0` finds free rides. All
+  filters apply together, and past, full, and cancelled trips remain excluded.
+- Equal prices are ordered by earliest departure, then trip ID. Departure
+  sorting also uses trip ID to break ties. Searching does not reorder storage.
+- Omitted or empty parameters use their defaults. Invalid values, unsupported
+  sort orders, and repeated parameters return HTTP 400 with field-specific
+  messages in `errors`; the page displays those messages so the search can be
+  corrected. A valid search with no matches returns HTTP 200 with `[]`.
+
+The backend tests cover filtering, price and seat boundaries, sort orders and
+ties, validation, timezone boundaries, and searching a newly posted trip.
+Browser tests exercise combined filters, the real post/search/detail flow,
+URL restoration, history, clearing filters, and recovery from invalid searches.
+They also simulate loading, server failure, retry, and an outdated response.
 To run them, install dependencies in both `server` and `client`, then:
 
 ```bash
