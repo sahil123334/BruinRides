@@ -13,7 +13,7 @@ async function postTrips(request, destination, trips) {
 }
 
 test('maximum price filters real trips and restores its value from the URL', async ({ page, request }) => {
-  const destination = 'US12 Price LAX'
+  const destination = 'US12 Price Airport'
   await postTrips(request, destination, [
     { origin: 'Free pickup', price: 0 },
     { origin: 'Exact pickup', price: 12.5 },
@@ -56,7 +56,7 @@ test('maximum price blocks out-of-range values and excess decimal places in the 
 })
 
 test('minimum seats combines with price and restores its selection from the URL', async ({ page, request }) => {
-  const destination = 'US12 Seats LAX'
+  const destination = 'US12 Seats Airport'
   await postTrips(request, destination, [
     { origin: 'Two-seat pickup', seats_total: 2 },
     { origin: 'Three-seat pickup', seats_total: 3, price: 12.5 },
@@ -88,7 +88,7 @@ test('minimum seats combines with price and restores its selection from the URL'
 })
 
 test('sort selection orders real results and preserves every active filter', async ({ page, request }) => {
-  const destination = 'US12 Sort LAX'
+  const destination = 'US12 Sort Airport'
   await postTrips(request, destination, [
     { origin: 'Early pickup', departure_time: '2099-06-02T20:00:00Z' },
     { origin: 'High-price pickup', price: 20 },
@@ -120,4 +120,123 @@ test('sort selection orders real results and preserves every active filter', asy
     await page.reload()
     await expect(sort).toHaveValue(value)
   }
+})
+
+test('advanced searches survive detail links, history, refresh, and clearing filters', async ({ page, request }) => {
+  const destination = 'US12 Navigation Airport'
+  await postTrips(request, destination, [
+    { origin: 'Small pickup', seats_total: 2, price: 0 },
+    { origin: 'Within-budget pickup', price: 10 },
+    { origin: 'Higher-price pickup', price: 20 },
+  ])
+  await page.goto(`/trips?destination=${encodeURIComponent(destination)}&date=2099-06-02&max_price=15&min_seats=3&sort=price_desc`)
+  await expect(page.getByRole('status')).toHaveText('1 trip found')
+  const firstSearch = page.url()
+  const price = page.getByLabel('Maximum price per seat ($)', { exact: true })
+  const seats = page.getByLabel('Minimum available seats', { exact: true })
+  const sort = page.getByLabel('Sort by', { exact: true })
+  await price.fill('25')
+  await page.getByRole('button', { name: 'Search trips' }).click()
+  await expect(page.getByRole('status')).toHaveText('2 trips found')
+  const secondSearch = page.url()
+  await page.getByRole('link', { name: `Higher-price pickup → ${destination}` }).click()
+  await expect(page.getByRole('heading', { name: 'Trip details' })).toBeVisible()
+  await page.goBack()
+  await expect(page).toHaveURL(secondSearch)
+  await expect(price).toHaveValue('25')
+  await expect(seats).toHaveValue('3')
+  await expect(sort).toHaveValue('price_desc')
+  await page.goBack()
+  await expect(page).toHaveURL(firstSearch)
+  await expect(price).toHaveValue('15')
+  await expect(page.getByRole('status')).toHaveText('1 trip found')
+  await page.goForward()
+  await expect(page).toHaveURL(secondSearch)
+  await page.reload()
+  await expect(price).toHaveValue('25')
+  await expect(seats).toHaveValue('3')
+  await expect(sort).toHaveValue('price_desc')
+  await expect(page.getByRole('list', { name: 'Available trips' }).getByRole('link')).toHaveText([
+    `Higher-price pickup → ${destination}`, `Within-budget pickup → ${destination}`,
+  ])
+
+  await page.getByRole('link', { name: 'Clear filters' }).click()
+  await expect(page).toHaveURL(/\/trips$/)
+  await expect(page.getByLabel('Destination', { exact: true })).toHaveValue('')
+  await expect(page.getByLabel('Departure date', { exact: true })).toHaveValue('')
+  await expect(price).toHaveValue('')
+  await expect(seats).toHaveValue('')
+  await expect(sort).toHaveValue('departure')
+  await price.fill('0')
+  await seats.selectOption('7')
+  await sort.selectOption('price_asc')
+  await page.getByRole('link', { name: 'Clear filters' }).click()
+  await expect(price).toHaveValue('')
+  await expect(seats).toHaveValue('')
+  await expect(sort).toHaveValue('departure')
+})
+
+for (const [query, message] of [
+  ['max_price=free', 'Enter a maximum price'],
+  ['min_seats=8', 'Enter a minimum seat count'],
+  ['sort=random', 'Choose earliest departure, lowest price, or highest price'],
+]) {
+  test(`invalid advanced query ${query} explains the error and can be corrected`, async ({ page }) => {
+    await page.goto(`/trips?destination=NoMatchingRecoveryTrip&${query}`)
+    await expect(page.getByRole('alert')).toContainText(message)
+    await expect(page.getByText('No trips found', { exact: false })).toHaveCount(0)
+    await page.getByLabel('Maximum price per seat ($)', { exact: true }).fill('100')
+    await page.getByLabel('Minimum available seats', { exact: true }).selectOption('1')
+    await page.getByLabel('Sort by', { exact: true }).selectOption('departure')
+    await page.getByRole('button', { name: 'Search trips' }).click()
+    await expect(page.getByRole('alert')).toHaveCount(0)
+    await expect(page.getByRole('status')).toContainText('No trips found')
+  })
+}
+
+test('retry keeps advanced search values after a server failure', async ({ page, request }) => {
+  const destination = 'US12 Retry Airport'
+  await postTrips(request, destination, [{ price: 5 }])
+  await page.route('**/api/trips?**', async (route) => {
+    await route.fulfill({ status: 500, json: { error: 'Server error' } })
+  })
+  await page.goto(`/trips?destination=${encodeURIComponent(destination)}&max_price=10&min_seats=3&sort=price_desc`)
+  await expect(page.getByRole('alert')).toContainText('Could not load trips')
+  await page.unroute('**/api/trips?**')
+  await page.getByRole('button', { name: 'Try again' }).click()
+  await expect(page.getByRole('status')).toHaveText('1 trip found')
+  await expect(page.getByLabel('Maximum price per seat ($)', { exact: true })).toHaveValue('10')
+  await expect(page.getByLabel('Minimum available seats', { exact: true })).toHaveValue('3')
+  await expect(page.getByLabel('Sort by', { exact: true })).toHaveValue('price_desc')
+})
+
+test('changing advanced filters discards an older pending response', async ({ page, request }) => {
+  const destination = 'US12 Pending Airport'
+  await postTrips(request, destination, [{ origin: 'Current pickup', price: 15 }])
+  let release
+  let finish
+  const pending = new Promise((resolve) => { release = resolve })
+  const completed = new Promise((resolve) => { finish = resolve })
+  await page.route('**/api/trips?**', async (route) => {
+    if (new URL(route.request().url()).searchParams.get('max_price') === '10') {
+      await pending
+      await route.fulfill({ json: [{
+        id: 999, origin: 'Outdated pickup', destination, departure_time: '2099-06-02T21:00:00Z',
+        seats_available: 3, price: 5,
+      }] })
+      finish()
+    } else {
+      await route.continue()
+    }
+  })
+  await page.goto(`/trips?destination=${encodeURIComponent(destination)}&max_price=10&min_seats=3&sort=price_asc`)
+  await expect(page.getByRole('status')).toHaveText('Loading trips...')
+  await page.getByLabel('Maximum price per seat ($)', { exact: true }).fill('20')
+  await page.getByLabel('Sort by', { exact: true }).selectOption('price_desc')
+  await page.getByRole('button', { name: 'Search trips' }).click()
+  await expect(page.getByRole('link', { name: `Current pickup → ${destination}` })).toBeVisible()
+  release()
+  await completed
+  await expect(page.getByRole('link', { name: `Outdated pickup → ${destination}` })).toHaveCount(0)
+  await expect(page.getByRole('status')).toHaveText('1 trip found')
 })

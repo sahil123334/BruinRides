@@ -11,10 +11,12 @@ function TripResults({ query, onRetry }) {
   useEffect(() => {
     const controller = new AbortController()
     fetch(`/api/trips${query ? `?${query}` : ''}`, { signal: controller.signal })
-      .then((response) => {
+      .then(async (response) => {
         if (!response.ok) {
           if (response.status === 400) {
-            throw new Error('Check your destination and date, then search again.', { cause: 400 })
+            const { errors } = await response.json()
+            const message = Object.values(errors || {}).join(' ') || 'Check your search filters, then search again.'
+            throw new Error(message, { cause: 400 })
           }
           throw new Error('Could not load trips. Please try again.')
         }
@@ -39,7 +41,7 @@ function TripResults({ query, onRetry }) {
     </div>
   )
   if (!result.trips) return <p role="status">Loading trips...</p>
-  if (result.trips.length === 0) return <p role="status">No trips found. Try another destination or date.</p>
+  if (result.trips.length === 0) return <p role="status">No trips found. Try different search filters.</p>
 
   return (
     <>
