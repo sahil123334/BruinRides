@@ -54,3 +54,35 @@ test('maximum price blocks out-of-range values and excess decimal places in the 
     expect(new URL(page.url()).search).toBe('')
   }
 })
+
+test('minimum seats combines with price and restores its selection from the URL', async ({ page, request }) => {
+  const destination = 'US12 Seats LAX'
+  await postTrips(request, destination, [
+    { origin: 'Two-seat pickup', seats_total: 2 },
+    { origin: 'Three-seat pickup', seats_total: 3, price: 12.5 },
+    { origin: 'Seven-seat pickup', seats_total: 7, price: 13 },
+  ])
+  await page.goto(`/trips?destination=${encodeURIComponent(destination)}&date=2099-06-02&max_price=12.50&min_seats=3`)
+  const seats = page.getByLabel('Minimum available seats', { exact: true })
+  await expect(seats).toHaveValue('3')
+  await expect(page.getByRole('status')).toHaveText('1 trip found')
+  await expect(page.getByRole('link', { name: `Three-seat pickup → ${destination}` })).toBeVisible()
+
+  await seats.selectOption('1')
+  await page.getByRole('button', { name: 'Search trips' }).click()
+  await expect(page.getByRole('status')).toHaveText('2 trips found')
+  expect(new URL(page.url()).searchParams.get('max_price')).toBe('12.50')
+  await seats.selectOption('7')
+  await page.getByRole('button', { name: 'Search trips' }).click()
+  await expect(page.getByRole('status')).toContainText('No trips found')
+  await page.getByLabel('Maximum price per seat ($)', { exact: true }).fill('13')
+  await page.getByRole('button', { name: 'Search trips' }).click()
+  await expect(page.getByRole('link', { name: `Seven-seat pickup → ${destination}` })).toBeVisible()
+  await page.reload()
+  await expect(seats).toHaveValue('7')
+
+  await seats.selectOption('')
+  await page.getByRole('button', { name: 'Search trips' }).click()
+  await expect(page.getByRole('status')).toHaveText('3 trips found')
+  expect(new URL(page.url()).searchParams.has('min_seats')).toBe(false)
+})

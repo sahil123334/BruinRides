@@ -47,7 +47,7 @@
 .field label { font-weight: 600; }
 .optional { color: #555; font-weight: 400; }
 
-.field input, .field textarea {
+.field input, .field select, .field textarea {
   width: 100%;
   padding: 9px;
   border: 1px solid #999;
@@ -57,8 +57,8 @@
 }
 
 .field textarea { resize: vertical; }
-.field input:focus, .field textarea:focus { outline: 2px solid #3975a8; outline-offset: 1px; }
-.field input[aria-invalid='true'], .field textarea[aria-invalid='true'] { border-color: #b33434; }
+.field input:focus, .field select:focus, .field textarea:focus { outline: 2px solid #3975a8; outline-offset: 1px; }
+.field input[aria-invalid='true'], .field select[aria-invalid='true'], .field textarea[aria-invalid='true'] { border-color: #b33434; }
 .field-row { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
 .field-error { color: #a32121; font-size: 13px; }
 .submit-error { color: #a32121; margin: 0 0 16px; }
