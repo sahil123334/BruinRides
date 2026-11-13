@@ -1,0 +1,56 @@
+import { test, expect } from '@playwright/test'
+
+async function postTrips(request, destination, trips) {
+  for (const fields of trips) {
+    const response = await request.post('/api/trips', {
+      data: {
+        origin: 'UCLA', destination, departure_time: '2099-06-02T21:00:00Z',
+        seats_total: 3, price: 10, ...fields,
+      },
+    })
+    expect(response.status()).toBe(201)
+  }
+}
+
+test('maximum price filters real trips and restores its value from the URL', async ({ page, request }) => {
+  const destination = 'US12 Price LAX'
+  await postTrips(request, destination, [
+    { origin: 'Free pickup', price: 0 },
+    { origin: 'Exact pickup', price: 12.5 },
+    { origin: 'Over pickup', price: 12.51 },
+  ])
+  await page.goto(`/trips?destination=${encodeURIComponent(destination)}&date=2099-06-02&max_price=12.50`)
+  const price = page.getByLabel('Maximum price per seat ($)', { exact: true })
+  await expect(price).toHaveValue('12.50')
+  await expect(page.getByRole('status')).toHaveText('2 trips found')
+  await expect(page.getByRole('list', { name: 'Available trips' }).getByRole('link')).toHaveText([
+    `Free pickup → ${destination}`, `Exact pickup → ${destination}`,
+  ])
+
+  await price.fill('0')
+  await page.getByRole('button', { name: 'Search trips' }).click()
+  await expect(page).toHaveURL(/max_price=0/)
+  await expect(page.getByRole('status')).toHaveText('1 trip found')
+  const params = new URL(page.url()).searchParams
+  expect(params.get('destination')).toBe(destination)
+  expect(params.get('date')).toBe('2099-06-02')
+  await page.reload()
+  await expect(price).toHaveValue('0')
+
+  await price.fill('')
+  await page.getByRole('button', { name: 'Search trips' }).click()
+  await expect(page.getByRole('status')).toHaveText('3 trips found')
+  expect(new URL(page.url()).searchParams.has('max_price')).toBe(false)
+})
+
+test('maximum price blocks out-of-range values and excess decimal places in the form', async ({ page }) => {
+  await page.goto('/trips')
+  const price = page.getByLabel('Maximum price per seat ($)', { exact: true })
+  await expect(price).toBeVisible()
+  for (const value of ['-1', '100.01', '1.001']) {
+    await price.fill(value)
+    await page.getByRole('button', { name: 'Search trips' }).click()
+    expect(await price.evaluate((input) => input.validity.valid)).toBe(false)
+    expect(new URL(page.url()).search).toBe('')
+  }
+})

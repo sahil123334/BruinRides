@@ -67,7 +67,7 @@ function BrowseTripsPage() {
     event.preventDefault()
     const values = new FormData(event.currentTarget)
     const params = new URLSearchParams()
-    for (const field of ['destination', 'date']) {
+    for (const field of ['destination', 'date', 'max_price']) {
       const value = values.get(field).trim()
       if (value) params.set(field, value)
     }
@@ -89,6 +89,13 @@ function BrowseTripsPage() {
           <div className="field">
             <label htmlFor="date">Departure date</label>
             <input id="date" name="date" type="date" defaultValue={searchParams.get('date') || ''} />
+          </div>
+        </div>
+        <div className="field-row">
+          <div className="field">
+            <label htmlFor="max_price">Maximum price per seat ($)</label>
+            <input id="max_price" name="max_price" type="number" min="0" max="100" step="0.01"
+              placeholder="Any price" defaultValue={searchParams.get('max_price') || ''} />
           </div>
         </div>
         <div className="search-actions">
