@@ -31,13 +31,22 @@ function validateSearch(query) {
     }
   }
 
-  return { errors, filters: { destination, date, maxPrice } };
+  let minSeats = 1;
+  if (query.min_seats !== undefined && query.min_seats !== "") {
+    if (typeof query.min_seats !== "string" || !/^[1-7]$/.test(query.min_seats)) {
+      errors.min_seats = "Enter a minimum seat count from 1 to 7.";
+    } else {
+      minSeats = Number(query.min_seats);
+    }
+  }
+
+  return { errors, filters: { destination, date, maxPrice, minSeats } };
 }
 
-function searchTrips(trips, { destination, date, maxPrice }, now = Date.now()) {
+function searchTrips(trips, { destination, date, maxPrice, minSeats = 1 }, now = Date.now()) {
   return trips.filter((trip) => {
     const departure = new Date(trip.departure_time);
-    return departure.getTime() > now && trip.seats_available > 0 &&
+    return departure.getTime() > now && trip.seats_available >= minSeats &&
       trip.status !== "cancelled" &&
       trip.destination.toLowerCase().includes(destination.toLowerCase()) &&
       (!date || departureDay.format(departure) === date) &&

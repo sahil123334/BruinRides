@@ -57,3 +57,42 @@ test("GET /api/trips applies maximum price and returns field errors for invalid 
     assert.ok((await invalid.json()).errors.max_price);
   }
 });
+
+test("validates minimum available seats as an integer from 1 to 7", () => {
+  for (const [value, expected] of [[undefined, 1], ["", 1], ["1", 1], ["3", 3], ["7", 7]]) {
+    const { errors, filters } = validateSearch({ min_seats: value });
+    assert.deepEqual(errors, {}, String(value));
+    assert.equal(filters.minSeats, expected);
+  }
+  for (const value of ["0", "8", "-1", "2.5", "2.0", "1e0", "two", " ", ["2", "3"], {}]) {
+    assert.ok(validateSearch({ min_seats: value }).errors.min_seats, JSON.stringify(value));
+  }
+});
+
+test("minimum seats uses available capacity and combines with the other filters", () => {
+  const trips = [
+    trip(1, { seats_available: 3, price: 12.5 }),
+    trip(2, { seats_total: 7, seats_available: 2 }),
+    trip(3, { seats_available: 7, price: 0 }),
+    trip(4, { seats_available: 4, price: 13 }),
+    trip(5, { seats_available: 4, destination: "Union Station" }),
+    trip(6, { seats_available: 4, departure_time: "2099-06-04T18:00:00Z" }),
+  ];
+  const filters = validateSearch({ destination: "LAX", date: "2099-06-03", max_price: "12.50", min_seats: "3" }).filters;
+  assert.deepEqual(searchTrips(trips, filters, now).map(({ id }) => id), [1, 3]);
+  assert.deepEqual(searchTrips(trips, { ...filters, minSeats: 7 }, now).map(({ id }) => id), [3]);
+  assert.deepEqual(searchTrips([trips[1]], filters, now), []);
+});
+
+test("GET /api/trips filters by minimum seats and rejects invalid seat counts", async (t) => {
+  const url = await startServer(t, [trip(1), trip(2, { seats_available: 3 }), trip(3, { seats_available: 7, price: 20 })]);
+  const response = await fetch(`${url}?min_seats=3&max_price=10`);
+  assert.equal(response.status, 200);
+  assert.deepEqual((await response.json()).map(({ id }) => id), [2]);
+  assert.deepEqual((await (await fetch(`${url}?min_seats=7`)).json()).map(({ id }) => id), [3]);
+  for (const query of ["min_seats=0", "min_seats=8", "min_seats=2.5", "min_seats=2&min_seats=3"]) {
+    const invalid = await fetch(`${url}?${query}`);
+    assert.equal(invalid.status, 400, query);
+    assert.ok((await invalid.json()).errors.min_seats);
+  }
+});
