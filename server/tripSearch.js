@@ -21,16 +21,27 @@ function validateSearch(query) {
     errors.date = "Enter a valid date in YYYY-MM-DD format.";
   }
 
-  return { errors, filters: { destination, date } };
+  let maxPrice;
+  if (query.max_price !== undefined && query.max_price !== "") {
+    if (typeof query.max_price !== "string" || !/^\d+(\.\d{1,2})?$/.test(query.max_price) ||
+        Number(query.max_price) > 100) {
+      errors.max_price = "Enter a maximum price from 0 to 100 with up to 2 decimal places.";
+    } else {
+      maxPrice = Number(query.max_price);
+    }
+  }
+
+  return { errors, filters: { destination, date, maxPrice } };
 }
 
-function searchTrips(trips, { destination, date }, now = Date.now()) {
+function searchTrips(trips, { destination, date, maxPrice }, now = Date.now()) {
   return trips.filter((trip) => {
     const departure = new Date(trip.departure_time);
     return departure.getTime() > now && trip.seats_available > 0 &&
       trip.status !== "cancelled" &&
       trip.destination.toLowerCase().includes(destination.toLowerCase()) &&
-      (!date || departureDay.format(departure) === date);
+      (!date || departureDay.format(departure) === date) &&
+      (maxPrice === undefined || trip.price <= maxPrice);
   }).sort((a, b) => new Date(a.departure_time) - new Date(b.departure_time) || a.id - b.id);
 }
 
