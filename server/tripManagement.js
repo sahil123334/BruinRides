@@ -13,4 +13,19 @@ function capacityError(seatsTotal, acceptedRiders) {
   if (seatsTotal >= acceptedRiders) return null;
   return `You can't lower seats to ${seatsTotal}: ${acceptedRiders} riders are already accepted.`;
 }
-module.exports = { countAcceptedRiders, capacityError };
+//can  user edit/cancel the trip rn? null if yes, otherwise { status, error }
+// driver check goes first so non-drivers never learn anything about the trip's state
+function manageTripError(trip, userId, now = Date.now()) {
+  if (trip.driver_id !== userId) {
+    return { status: 403, error: "Only the driver can change this trip." };
+  }
+  if (trip.status === "cancelled") {
+    return { status: 409, error: "This trip was cancelled." };
+  }
+  if (new Date(trip.departure_time).getTime() <= now) {
+    return { status: 409, error: "This trip has already departed." };
+  }
+  return null;
+}
+
+module.exports = { countAcceptedRiders, capacityError, manageTripError };
