@@ -83,6 +83,21 @@
 .trip-facts .wide { grid-column: 1 / -1; }
 .secondary-link { color: #245d8d; }
 
+.trip-route { font-size: 18px; margin: 0; overflow-wrap: anywhere; }
+.trip-badge { display: inline-block; margin: 12px 0 0; padding: 4px 10px; border-radius: 4px; background: #fbeaea; color: #8a1f1f; font-weight: 600; }
+.trip-actions { display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 24px; }
+
+.danger-button {
+  padding: 10px 18px;
+  border: 1px solid #a32121;
+  border-radius: 4px;
+  color: #a32121;
+  background: #fff;
+  font-weight: 600;
+}
+.danger-button:hover:not(:disabled) { background: #fbeaea; }
+.danger-button:disabled { opacity: 0.65; }
+
 @media (max-width: 520px) {
   .field-row, .trip-facts { grid-template-columns: 1fr; }
   .trip-facts .wide { grid-column: auto; }

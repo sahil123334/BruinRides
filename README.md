@@ -108,7 +108,12 @@ npm run build
 - Storage is still in memory. The database integration must preserve these API
   fields, including converting stored `price_cents` into `price` in dollars
   and calculating `seats_available` from accepted requests.
-
+### User Story 4: View trip details
+- /trips/:id shows the driver, route, departure (in Los Angeles time), available seats out of the total, price per seat, and the driver's notes.
+- GET /api/trips/:id returns the trip, HTTP 404 for an unknown trip, or HTTP 400 for an ID that isn't a positive integer.
+- GET /api/me returns the signed-in user's { id, name }, or HTTP 401 when nobody is signed in. The page compares this ID with the trip's driver_id.
+- The driver sees Edit and Cancel on their own trip. Everyone else sees Request a Seat, disabled when the trip is full or cancelled. User Story 7 wires up Edit and Cancel, and User Story 5 wires up Request a Seat.
+- Once User Story 1 lands, its middleware only needs to set req.user; /api/me and the detail page then work with real accounts.
 ### User Story 12: Sort and advanced filters
 
 - Combine destination and departure date with a maximum price per seat and a
