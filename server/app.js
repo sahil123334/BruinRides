@@ -194,6 +194,49 @@ function createApp({
     Object.assign(trip, fields, { seats_available: fields.seats_total - acceptedRiders });
     return res.json(trip);
   });
+    // cancel instead of delete so the trip, its requests and its notifications stay around
+  // (riders still need to see what happened, and us11 ratings need past trips)
+  app.post("/api/trips/:id/cancel", (req, res) => {
+    const user = signedInUser(currentUser, req);
+    if (!user) return res.status(401).json({ error: "Sign in to cancel a trip." });
+    const id = parseId(req.params.id);
+    if (!id) return res.status(400).json({ error: "Invalid trip id" });
+    const trip = trips.find((item) => item.id === id);
+    if (!trip) return res.status(404).json({ error: "Trip not found" });
+
+    const blocked = manageTripError(trip, user.id);
+    if (blocked) return res.status(blocked.status).json({ error: blocked.error });
+
+    trip.status = "cancelled";
+    // raghav's us9 helper, tells every pending/accepted rider once
+    notify.tripCancelled(trip, seatRequests);
+    return res.json(trip);
+  });
+
+  // everything the dashboard needs in one call, so the page doesn't have to
+  // fetch each trip's requests separately
+  app.get("/api/me/trips", (req, res) => {
+    const user = signedInUser(currentUser, req);
+    if (!user) return res.status(401).json({ error: "Not signed in." });
+
+    const byDeparture = (a, b) => new Date(a.departure_time) - new Date(b.departure_time) || a.id - b.id;
+
+    const driving = trips
+      .filter((trip) => trip.driver_id === user.id)
+      .sort(byDeparture)
+      .map((trip) => ({
+        ...trip,
+        requests: seatRequests.filter((request) => request.trip_id === trip.id),
+      }));
+
+    const riding = seatRequests
+      .filter((request) => request.rider_id === user.id)
+      .map((request) => ({ request, trip: trips.find((trip) => trip.id === request.trip_id) }))
+      .filter((item) => item.trip)
+      .sort((a, b) => byDeparture(a.trip, b.trip));
+
+    return res.json({ driving, riding });
+  });
   // ---- User Story 5: Request a seat ----
 
   // The signed-in user's request on this trip, or null. Drives the button state.
@@ -257,7 +300,6 @@ function createApp({
   });
 
   // ---- User Story 9: Request notifications ----
-
   app.get("/api/notifications", (req, res) => {
     const user = signedInUser(currentUser, req);
     if (!user) return res.status(401).json({ error: "Not signed in." });
