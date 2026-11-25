@@ -1,0 +1,126 @@
+import { useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
+import CancelTripButton from '../components/CancelTripButton.jsx'
+import { canManage, countByStatus, drivingStatus, ridingStatus } from '../utils/myTrips.js'
+
+// us7 - one page for trips you're driving and seats you've requested
+const departureFormat = new Intl.DateTimeFormat('en-US', {
+  timeZone: 'America/Los_Angeles', dateStyle: 'medium', timeStyle: 'short',
+})
+function DrivingTrip({ trip, onCancelled }) {
+  const pending = trip.requests.filter((request) => request.status === 'pending')
+  const accepted = countByStatus(trip.requests, 'accepted')
+
+  return (
+    <li className="trip-summary" aria-label={`${trip.origin} → ${trip.destination}`}>
+      <h3><Link to={`/trips/${trip.id}`}>{trip.origin} → {trip.destination}</Link></h3>
+      <p>
+        {departureFormat.format(new Date(trip.departure_time))} · <strong>{drivingStatus(trip)}</strong>
+      </p>
+      <p>{trip.seats_available} of {trip.seats_total} seats open · {accepted} accepted</p>
+      {pending.length > 0 ? (
+        <div>
+          <p>{pending.length} pending {pending.length === 1 ? 'request' : 'requests'}:</p>
+          <ul className="request-list">
+            {pending.map((request) => <li key={request.id}>{request.rider_name}</li>)}
+          </ul>
+        </div>
+      ) : (
+        <p className="muted">No pending requests.</p>
+      )}
+      {canManage(trip) && (
+        <div className="trip-actions">
+          <Link className="primary-button" to={`/trips/${trip.id}/edit`}>Edit</Link>
+          <CancelTripButton tripId={trip.id} onCancelled={onCancelled} />
+        </div>
+      )}
+    </li>
+  )
+}
+
+function RidingTrip({ request, trip }) {
+  return (
+    <li className="trip-summary" aria-label={`${trip.origin} → ${trip.destination}`}>
+      <h3><Link to={`/trips/${trip.id}`}>{trip.origin} → {trip.destination}</Link></h3>
+      <p>{departureFormat.format(new Date(trip.departure_time))} · Driver: {trip.driver_name}</p>
+      <p>Request: <strong>{ridingStatus(request, trip)}</strong></p>
+    </li>
+  )
+}
+
+function DashboardPage() {
+  const [attempt, setAttempt] = useState(0)
+  const [state, setState] = useState({ data: null, error: '' })
+
+  useEffect(() => {
+    const controller = new AbortController()
+    fetch('/api/me/trips', { signal: controller.signal })
+      .then(async (response) => {
+        if (response.status === 401) throw new Error('Sign in to see your trips.', { cause: 401 })
+        if (!response.ok) throw new Error('Could not load your trips. Please try again.')
+        return response.json()
+      })
+      .then((data) => setState({ data, error: '' }))
+      .catch((error) => {
+        if (error.name !== 'AbortError') setState({ data: null, error: error.message })
+      })
+    return () => controller.abort()
+  }, [attempt])
+
+  // swap the cancelled trip in place so the page updates w/o refetching
+  function handleCancelled(updated) {
+    setState((current) => ({
+      ...current,
+      data: {
+        ...current.data,
+        driving: current.data.driving.map((trip) =>
+          trip.id === updated.id ? { ...trip, ...updated } : trip),
+      },
+    }))
+  }
+
+  if (state.error) {
+    return (
+      <section className="trip-page">
+        <h1>My trips</h1>
+        <p role="alert">{state.error}</p>
+        <button className="primary-button" type="button" onClick={() => {
+          setState({ data: null, error: '' })
+          setAttempt((previous) => previous + 1)
+        }}>Try again</button>
+      </section>
+    )
+  }
+
+  if (!state.data) return <section className="trip-page"><p role="status">Loading your trips...</p></section>
+
+  const { driving, riding } = state.data
+  return (
+    <section className="trip-page">
+      <h1>My trips</h1>
+
+      <section aria-labelledby="driving-title">
+        <h2 id="driving-title">Driving</h2>
+        {driving.length === 0 ? (
+          <p>You aren't driving any trips yet. <Link to="/trips/new">Post a trip</Link></p>
+        ) : (
+          <ul className="trip-list" aria-label="Trips you're driving">
+            {driving.map((trip) => <DrivingTrip key={trip.id} trip={trip} onCancelled={handleCancelled} />)}
+          </ul>
+        )}
+      </section>
+
+      <section aria-labelledby="riding-title">
+        <h2 id="riding-title">Riding</h2>
+        {riding.length === 0 ? (
+          <p>You haven't requested any seats yet. <Link to="/trips">Find a ride</Link></p>
+        ) : (
+          <ul className="trip-list" aria-label="Seats you've requested">
+            {riding.map(({ request, trip }) => <RidingTrip key={request.id} request={request} trip={trip} />)}
+          </ul>
+        )}
+      </section>
+    </section>
+  )
+}
+export default DashboardPage
