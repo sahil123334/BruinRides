@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Link, useSearchParams } from 'react-router-dom'
+import { Link, useLocation, useSearchParams } from 'react-router-dom'
 
 const departureFormat = new Intl.DateTimeFormat('en-US', {
   timeZone: 'America/Los_Angeles', dateStyle: 'medium', timeStyle: 'short',
@@ -61,6 +61,7 @@ function TripResults({ query, onRetry }) {
 }
 
 function BrowseTripsPage() {
+  const { state } = useLocation()
   const [searchParams, setSearchParams] = useSearchParams()
   const [attempt, setAttempt] = useState(0)
   const query = searchParams.toString()
@@ -80,6 +81,7 @@ function BrowseTripsPage() {
   return (
     <section aria-labelledby="browse-title">
       <h1 id="browse-title">Find a ride</h1>
+      {state?.rideRequestPosted && <p role="status">Ride request posted.</p>}
       <p className="page-intro">Browse upcoming trips with open seats. Dates and times are in Los Angeles time.</p>
       <form key={`form:${query}:${attempt}`} className="search-form" onSubmit={handleSearch}>
         <div className="field-row">
