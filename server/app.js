@@ -3,6 +3,7 @@ const cors = require("cors");
 const stubTrips = require("./stubTrips");
 const { validateTrip } = require("./tripValidation");
 const { validateSearch, searchTrips } = require("./tripSearch");
+const { validateRideRequest } = require("./rideRequestValidation");
 
 function getCurrentUser(req) {
   // User Story 1 will supply req.user through its authentication middleware.
@@ -15,7 +16,7 @@ function getCurrentUser(req) {
   return null;
 }
 
-function createApp({ trips = stubTrips, currentUser = getCurrentUser } = {}) {
+function createApp({ trips = stubTrips, rideRequests = [], currentUser = getCurrentUser } = {}) {
   const app = express();
   app.use(cors());
   app.use(express.json({ limit: "16kb" }));
@@ -30,6 +31,31 @@ function createApp({ trips = stubTrips, currentUser = getCurrentUser } = {}) {
     }
     return res.json({ id: user.id, name: user.name || "UCLA Student" });
   });
+
+  app.post("/api/ride-requests", (req, res) => {
+    const user = currentUser(req);
+    if (!user || !Number.isSafeInteger(user.id) || user.id <= 0) {
+      return res.status(401).json({ error: "Sign in to post a ride request." });
+    }
+
+    const { errors, request: fields } = validateRideRequest(req.body);
+    if (Object.keys(errors).length > 0) {
+      return res.status(400).json({ errors });
+    }
+
+    // Temporary storage, separate from trips, until PostgreSQL is integrated.
+    const nextId = rideRequests.reduce((highest, request) => Math.max(highest, request.id), 0) + 1;
+    const request = {
+      id: nextId,
+      rider_id: user.id,
+      ...fields,
+      created_at: new Date().toISOString(),
+    };
+    rideRequests.push(request);
+
+    return res.location(`/api/ride-requests/${request.id}`).status(201).json(request);
+  });
+
   app.post("/api/trips", (req, res) => {
     const user = currentUser(req);
     if (!user || !Number.isSafeInteger(user.id) || user.id <= 0) {
