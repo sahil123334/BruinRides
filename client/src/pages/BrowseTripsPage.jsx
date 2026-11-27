@@ -57,6 +57,7 @@ function SearchResults({ query, requestsView, onRetry }) {
                 <h2>{item.destination}</h2>
                 <p>Departure window: <time dateTime={item.earliest_departure}>{departureFormat.format(new Date(item.earliest_departure))}</time>
                   {' – '}<time dateTime={item.latest_departure}>{departureFormat.format(new Date(item.latest_departure))}</time> (Los Angeles)</p>
+                <p><Link className="secondary-link" to={`/trips/new?ride_request=${item.id}`}>Offer a Ride</Link></p>
               </>
             ) : (
               <>
