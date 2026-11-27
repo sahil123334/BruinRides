@@ -19,6 +19,10 @@
 .site-header nav { display: flex; gap: 16px; }
 
 .search-form { margin-bottom: 28px; }
+.browse-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin: 24px 0; }
+.browse-tabs button { padding: 10px 16px; border: 1px solid #245d8d; border-radius: 4px; background: #fff; color: #245d8d; font-weight: 600; cursor: pointer; }
+.browse-tabs button[aria-selected='true'] { background: #245d8d; color: #fff; }
+.browse-tabs button:focus-visible { outline: 2px solid #3975a8; outline-offset: 2px; }
 .search-actions { display: flex; align-items: center; gap: 20px; flex-wrap: wrap; }
 .trip-list { padding: 0; list-style: none; }
 .trip-summary { border: 1px solid #ddd; border-radius: 4px; padding: 20px; margin-bottom: 16px; }

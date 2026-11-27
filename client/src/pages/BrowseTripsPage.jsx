@@ -5,12 +5,15 @@ const departureFormat = new Intl.DateTimeFormat('en-US', {
   timeZone: 'America/Los_Angeles', dateStyle: 'medium', timeStyle: 'short',
 })
 
-function TripResults({ query, onRetry }) {
-  const [result, setResult] = useState({ trips: null, error: '' })
+function SearchResults({ query, requestsView, onRetry }) {
+  const [result, setResult] = useState({ items: null, error: '' })
+  const endpoint = requestsView ? '/api/ride-requests' : '/api/trips'
+  const noun = requestsView ? 'ride request' : 'trip'
+  const failureMessage = `Could not load ${noun}s. Please try again.`
 
   useEffect(() => {
     const controller = new AbortController()
-    fetch(`/api/trips${query ? `?${query}` : ''}`, { signal: controller.signal })
+    fetch(`${endpoint}${query ? `?${query}` : ''}`, { signal: controller.signal })
       .then(async (response) => {
         if (!response.ok) {
           if (response.status === 400) {
@@ -18,21 +21,21 @@ function TripResults({ query, onRetry }) {
             const message = Object.values(errors || {}).join(' ') || 'Check your search filters, then search again.'
             throw new Error(message, { cause: 400 })
           }
-          throw new Error('Could not load trips. Please try again.')
+          throw new Error(failureMessage)
         }
         return response.json()
       })
-      .then((trips) => {
-        if (!controller.signal.aborted) setResult({ trips, error: '' })
+      .then((items) => {
+        if (!controller.signal.aborted) setResult({ items, error: '' })
       })
       .catch((error) => {
         if (!controller.signal.aborted) {
-          setResult({ trips: null, error: error.cause === 400
-            ? error.message : 'Could not load trips. Please try again.' })
+          setResult({ items: null, error: error.cause === 400
+            ? error.message : failureMessage })
         }
       })
     return () => controller.abort()
-  }, [query])
+  }, [query, endpoint, failureMessage])
 
   if (result.error) return (
     <div>
@@ -40,19 +43,29 @@ function TripResults({ query, onRetry }) {
       <button type="button" className="primary-button" onClick={onRetry}>Try again</button>
     </div>
   )
-  if (!result.trips) return <p role="status">Loading trips...</p>
-  if (result.trips.length === 0) return <p role="status">No trips found. Try different search filters.</p>
+  if (!result.items) return <p role="status">Loading {noun}s...</p>
+  if (result.items.length === 0) return <p role="status">No {noun}s found. Try different search filters.</p>
 
   return (
     <>
-      <p role="status">{result.trips.length} {result.trips.length === 1 ? 'trip' : 'trips'} found</p>
-      <ul className="trip-list" aria-label="Available trips">
-        {result.trips.map((trip) => (
-          <li key={trip.id} className="trip-summary">
-            <h2><Link to={`/trips/${trip.id}`}>{trip.origin} &rarr; {trip.destination}</Link></h2>
-            <p><time dateTime={trip.departure_time}>{departureFormat.format(new Date(trip.departure_time))}</time> (Los Angeles)</p>
-            <p>{trip.seats_available} {trip.seats_available === 1 ? 'seat' : 'seats'} available · ${Number(trip.price).toFixed(2)} per seat</p>
-            <p>Driver: {trip.driver_name}</p>
+      <p role="status">{result.items.length} {noun}{result.items.length === 1 ? '' : 's'} found</p>
+      <ul className="trip-list" aria-label={requestsView ? 'Ride requests' : 'Available trips'}>
+        {result.items.map((item) => (
+          <li key={item.id} className="trip-summary">
+            {requestsView ? (
+              <>
+                <h2>{item.destination}</h2>
+                <p>Departure window: <time dateTime={item.earliest_departure}>{departureFormat.format(new Date(item.earliest_departure))}</time>
+                  {' – '}<time dateTime={item.latest_departure}>{departureFormat.format(new Date(item.latest_departure))}</time> (Los Angeles)</p>
+              </>
+            ) : (
+              <>
+                <h2><Link to={`/trips/${item.id}`}>{item.origin} &rarr; {item.destination}</Link></h2>
+                <p><time dateTime={item.departure_time}>{departureFormat.format(new Date(item.departure_time))}</time> (Los Angeles)</p>
+                <p>{item.seats_available} {item.seats_available === 1 ? 'seat' : 'seats'} available · ${Number(item.price).toFixed(2)} per seat</p>
+                <p>Driver: {item.driver_name}</p>
+              </>
+            )}
           </li>
         ))}
       </ul>
@@ -65,12 +78,37 @@ function BrowseTripsPage() {
   const [searchParams, setSearchParams] = useSearchParams()
   const [attempt, setAttempt] = useState(0)
   const query = searchParams.toString()
+  const requestsView = searchParams.get('view') === 'requests'
+  const resultParams = new URLSearchParams(searchParams)
+  resultParams.delete('view')
+  if (requestsView) {
+    for (const field of ['max_price', 'min_seats', 'sort']) resultParams.delete(field)
+  }
+
+  function switchView(nextRequestsView) {
+    if (requestsView === nextRequestsView) return
+    const params = new URLSearchParams(searchParams)
+    for (const field of ['view', 'max_price', 'min_seats', 'sort']) params.delete(field)
+    if (nextRequestsView) params.set('view', 'requests')
+    setAttempt((previous) => previous + 1)
+    setSearchParams(params)
+  }
+
+  function handleTabKey(event) {
+    if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return
+    event.preventDefault()
+    const nextRequestsView = event.key === 'Home' ? false : event.key === 'End' ? true : !requestsView
+    switchView(nextRequestsView)
+    document.getElementById(nextRequestsView ? 'requests-tab' : 'trips-tab').focus()
+  }
 
   function handleSearch(event) {
     event.preventDefault()
     const values = new FormData(event.currentTarget)
     const params = new URLSearchParams()
-    for (const field of ['destination', 'date', 'max_price', 'min_seats', 'sort']) {
+    if (requestsView) params.set('view', 'requests')
+    const fields = requestsView ? ['destination', 'date'] : ['destination', 'date', 'max_price', 'min_seats', 'sort']
+    for (const field of fields) {
       const value = values.get(field).trim()
       if (value && !(field === 'sort' && value === 'departure')) params.set(field, value)
     }
@@ -81,52 +119,70 @@ function BrowseTripsPage() {
   return (
     <section aria-labelledby="browse-title">
       <h1 id="browse-title">Find a ride</h1>
-      {state?.rideRequestPosted && <p role="status">Ride request posted.</p>}
-      <p className="page-intro">Browse upcoming trips with open seats. Dates and times are in Los Angeles time.</p>
-      <form key={`form:${query}:${attempt}`} className="search-form" onSubmit={handleSearch}>
-        <div className="field-row">
-          <div className="field">
-            <label htmlFor="destination">Destination</label>
-            <input id="destination" name="destination" maxLength={120} placeholder="e.g. LAX"
-              defaultValue={searchParams.get('destination') || ''} />
+      {requestsView && state?.rideRequestPosted && <p role="status">Ride request posted.</p>}
+      <div className="browse-tabs" role="tablist" aria-label="Browse rides" onKeyDown={handleTabKey}>
+        <button type="button" role="tab" id="trips-tab" aria-selected={!requestsView}
+          aria-controls="browse-panel" tabIndex={requestsView ? -1 : 0} onClick={() => switchView(false)}>
+          Available Trips
+        </button>
+        <button type="button" role="tab" id="requests-tab" aria-selected={requestsView}
+          aria-controls="browse-panel" tabIndex={requestsView ? 0 : -1} onClick={() => switchView(true)}>
+          Looking for a Ride
+        </button>
+      </div>
+      <div role="tabpanel" id="browse-panel" aria-labelledby={requestsView ? 'requests-tab' : 'trips-tab'} tabIndex={0}>
+        <p className="page-intro">{requestsView
+          ? 'Find riders looking for a ride. Dates and departure windows are in Los Angeles time. Search by the date the window starts.'
+          : 'Browse upcoming trips with open seats. Dates and times are in Los Angeles time.'}</p>
+        {requestsView && <p><Link className="secondary-link" to="/ride-requests/new">Post a ride request</Link></p>}
+        <form key={`form:${query}:${attempt}`} className="search-form" onSubmit={handleSearch}>
+          <div className="field-row">
+            <div className="field">
+              <label htmlFor="destination">Destination</label>
+              <input id="destination" name="destination" maxLength={120} placeholder="e.g. LAX"
+                defaultValue={searchParams.get('destination') || ''} />
+            </div>
+            <div className="field">
+              <label htmlFor="date">Departure date</label>
+              <input id="date" name="date" type="date" defaultValue={searchParams.get('date') || ''} />
+            </div>
           </div>
-          <div className="field">
-            <label htmlFor="date">Departure date</label>
-            <input id="date" name="date" type="date" defaultValue={searchParams.get('date') || ''} />
+          {!requestsView && <>
+            <div className="field-row">
+              <div className="field">
+                <label htmlFor="max_price">Maximum price per seat ($)</label>
+                <input id="max_price" name="max_price" type="number" min="0" max="100" step="0.01"
+                  placeholder="Any price" defaultValue={searchParams.get('max_price') || ''} />
+              </div>
+              <div className="field">
+                <label htmlFor="min_seats">Minimum available seats</label>
+                <select id="min_seats" name="min_seats" defaultValue={searchParams.get('min_seats') || ''}>
+                  <option value="">Any open seats</option>
+                  {[1, 2, 3, 4, 5, 6, 7].map((seats) => (
+                    <option key={seats} value={seats}>{seats} {seats === 1 ? 'seat' : 'seats'}</option>
+                  ))}
+                </select>
+              </div>
+            </div>
+            <div className="field-row">
+              <div className="field">
+                <label htmlFor="sort">Sort by</label>
+                <select id="sort" name="sort" defaultValue={searchParams.get('sort') || 'departure'}>
+                  <option value="departure">Earliest departure</option>
+                  <option value="price_asc">Lowest price</option>
+                  <option value="price_desc">Highest price</option>
+                </select>
+              </div>
+            </div>
+          </>}
+          <div className="search-actions">
+            <button className="primary-button" type="submit">{requestsView ? 'Search requests' : 'Search trips'}</button>
+            <Link className="secondary-link" to={requestsView ? '/trips?view=requests' : '/trips'} onClick={() => setAttempt((previous) => previous + 1)}>Clear filters</Link>
           </div>
-        </div>
-        <div className="field-row">
-          <div className="field">
-            <label htmlFor="max_price">Maximum price per seat ($)</label>
-            <input id="max_price" name="max_price" type="number" min="0" max="100" step="0.01"
-              placeholder="Any price" defaultValue={searchParams.get('max_price') || ''} />
-          </div>
-          <div className="field">
-            <label htmlFor="min_seats">Minimum available seats</label>
-            <select id="min_seats" name="min_seats" defaultValue={searchParams.get('min_seats') || ''}>
-              <option value="">Any open seats</option>
-              {[1, 2, 3, 4, 5, 6, 7].map((seats) => (
-                <option key={seats} value={seats}>{seats} {seats === 1 ? 'seat' : 'seats'}</option>
-              ))}
-            </select>
-          </div>
-        </div>
-        <div className="field-row">
-          <div className="field">
-            <label htmlFor="sort">Sort by</label>
-            <select id="sort" name="sort" defaultValue={searchParams.get('sort') || 'departure'}>
-              <option value="departure">Earliest departure</option>
-              <option value="price_asc">Lowest price</option>
-              <option value="price_desc">Highest price</option>
-            </select>
-          </div>
-        </div>
-        <div className="search-actions">
-          <button className="primary-button" type="submit">Search trips</button>
-          <Link className="secondary-link" to="/trips" onClick={() => setAttempt((previous) => previous + 1)}>Clear filters</Link>
-        </div>
-      </form>
-      <TripResults key={`results:${query}:${attempt}`} query={query} onRetry={() => setAttempt((previous) => previous + 1)} />
+        </form>
+        <SearchResults key={`results:${requestsView}:${query}:${attempt}`} query={resultParams.toString()}
+          requestsView={requestsView} onRetry={() => setAttempt((previous) => previous + 1)} />
+      </div>
     </section>
   )
 }
