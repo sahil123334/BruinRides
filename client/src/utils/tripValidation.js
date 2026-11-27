@@ -1,4 +1,6 @@
-export function validateTripForm(values) {
+import { parseLosAngelesTime } from './losAngelesTime.js'
+
+export function validateTripForm(values, { losAngelesTime = false } = {}) {
   const errors = {}
   const origin = values.origin.trim()
   const destination = values.destination.trim()
@@ -11,8 +13,9 @@ export function validateTripForm(values) {
     errors.destination = 'Enter a destination (up to 120 characters).'
   }
 
-  const departureDate = new Date(values.departure_time)
-  if (!values.departure_time || Number.isNaN(departureDate.getTime()) || departureDate.getTime() <= Date.now()) {
+  const departureDate = losAngelesTime
+    ? parseLosAngelesTime(values.departure_time) : new Date(values.departure_time)
+  if (!values.departure_time || !departureDate || Number.isNaN(departureDate.getTime()) || departureDate.getTime() <= Date.now()) {
     errors.departure_time = 'Choose a valid future departure date and time.'
   }
 

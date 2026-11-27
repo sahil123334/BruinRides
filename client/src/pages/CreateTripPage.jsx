@@ -1,6 +1,11 @@
-import { useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useEffect, useState } from 'react'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { validateTripForm } from '../utils/tripValidation.js'
+import { formatLosAngelesInput } from '../utils/losAngelesTime.js'
+
+const departureFormat = new Intl.DateTimeFormat('en-US', {
+  timeZone: 'America/Los_Angeles', dateStyle: 'medium', timeStyle: 'short',
+})
 
 const initialForm = {
   origin: '',
@@ -11,9 +16,13 @@ const initialForm = {
   notes: '',
 }
 
-function CreateTripPage() {
+function TripForm({ rideRequest = null }) {
   const navigate = useNavigate()
-  const [form, setForm] = useState(initialForm)
+  const [form, setForm] = useState(() => rideRequest ? {
+    ...initialForm,
+    destination: rideRequest.destination,
+    departure_time: formatLosAngelesInput(rideRequest.earliest_departure),
+  } : initialForm)
   const [errors, setErrors] = useState({})
   const [submitError, setSubmitError] = useState('')
   const [submitting, setSubmitting] = useState(false)
@@ -27,7 +36,8 @@ function CreateTripPage() {
 
   async function handleSubmit(event) {
     event.preventDefault()
-    const result = validateTripForm(form)
+    if (submitting) return
+    const result = validateTripForm(form, { losAngelesTime: Boolean(rideRequest) })
     setErrors(result.errors)
     if (!result.payload) return
 
@@ -61,7 +71,16 @@ function CreateTripPage() {
   return (
     <section className="trip-page" aria-labelledby="form-title">
       <h1 id="form-title">Post a trip</h1>
-      <p className="page-intro">Enter your ride details below.</p>
+      <p className="page-intro">{rideRequest
+        ? 'Choose your exact departure and enter your trip details. Dates and times are in Los Angeles time.'
+        : 'Enter your ride details below.'}</p>
+      {rideRequest && (
+        <section aria-labelledby="requested-window-title">
+          <h2 id="requested-window-title">Requested departure window</h2>
+          <p><time dateTime={rideRequest.earliest_departure}>{departureFormat.format(new Date(rideRequest.earliest_departure))}</time>
+            {' – '}<time dateTime={rideRequest.latest_departure}>{departureFormat.format(new Date(rideRequest.latest_departure))}</time> (Los Angeles)</p>
+        </section>
+      )}
       <form onSubmit={handleSubmit} noValidate>
         <div className="field">
           <label htmlFor="origin">Starting point *</label>
@@ -115,6 +134,66 @@ function CreateTripPage() {
       </form>
     </section>
   )
+}
+
+function RideRequestError({ message, onRetry }) {
+  return (
+    <div className="trip-page">
+      <p role="alert">{message}</p>
+      <div className="search-actions">
+        {onRetry && <button className="primary-button" type="button" onClick={onRetry}>Try again</button>}
+        <Link className="secondary-link" to="/trips?view=requests">Browse ride requests</Link>
+      </div>
+    </div>
+  )
+}
+
+function OfferTripForm({ id }) {
+  const [attempt, setAttempt] = useState(0)
+  const [result, setResult] = useState({ request: null, error: '', retryable: false })
+
+  useEffect(() => {
+    const controller = new AbortController()
+    fetch(`/api/ride-requests/${id}`, { signal: controller.signal })
+      .then(async (response) => {
+        if (response.status === 404) throw new Error('Ride request not found.', { cause: 404 })
+        if (response.status === 400) throw new Error('Invalid ride request link.', { cause: 400 })
+        if (!response.ok) throw new Error('Could not load ride request.')
+        return response.json()
+      })
+      .then((request) => {
+        if (!controller.signal.aborted) setResult({ request, error: '', retryable: false })
+      })
+      .catch((error) => {
+        if (controller.signal.aborted) return
+        const retryable = error.cause !== 400 && error.cause !== 404
+        setResult({ request: null, retryable, error: retryable
+          ? 'Could not load ride request. Please try again.' : error.message })
+      })
+    return () => controller.abort()
+  }, [id, attempt])
+
+  function retry() {
+    setResult({ request: null, error: '', retryable: false })
+    setAttempt((previous) => previous + 1)
+  }
+
+  if (result.error) return <RideRequestError message={result.error} onRetry={result.retryable ? retry : undefined} />
+  if (!result.request) return <p role="status">Loading ride request...</p>
+  return <TripForm rideRequest={result.request} />
+}
+
+function CreateTripPage() {
+  const [searchParams] = useSearchParams()
+  const ids = searchParams.getAll('ride_request')
+  if (ids.length === 0) return <TripForm />
+
+  const id = Number(ids[0])
+  if (ids.length !== 1 || !/^[1-9]\d*$/.test(ids[0]) || !Number.isSafeInteger(id)) {
+    return <RideRequestError message="Invalid ride request link." />
+  }
+  // Reset lookup and form state when navigating between different requests.
+  return <OfferTripForm key={id} id={id} />
 }
 
 export default CreateTripPage

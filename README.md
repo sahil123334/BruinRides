@@ -12,11 +12,11 @@ Built for CS 35L at UCLA, Fall 2026.
 - Browse and search upcoming trips by destination and date
 - Request a seat, and let drivers accept or decline requests
 - A "My Trips" dashboard for trips the user drives and trips they ride
+- "Looking for a Ride" posts and prefilled trip offers (local demo)
 
 **Planned**
 - Real-time group chat for each trip
 - Notifications for seat requests and cancellations
-- "Looking for a Ride" posts for riders without a car
 - Profiles and post-trip ratings
 - Stretch goals: map view, cost splitting with Venmo links, calendar export, email reminders
 
@@ -32,8 +32,8 @@ Built for CS 35L at UCLA, Fall 2026.
 
 ## Getting Started
 
-The project currently uses temporary in-memory trip data. PostgreSQL and actual
-UCLA login are planned but are not integrated yet.
+The project currently uses temporary in-memory trip and ride-request data.
+PostgreSQL and actual UCLA login are planned but are not integrated yet.
 
 ```bash
 git clone https://github.com/sahil123334/BruinRides.git
@@ -58,7 +58,8 @@ The frontend proxies `/api` requests to Express on port 3001.
 
 `DEMO_AUTH=1` enables a **fake local driver** so you can test posting a trip
 before User Story 1 is merged. Do not enable this flag in a deployed app.
-Without it, posting trips returns HTTP 401 until real authentication is wired.
+Without it, posting trips or ride requests returns HTTP 401 until real
+authentication is wired.
 
 ### User Story 2: Post a trip
 
@@ -114,6 +115,87 @@ npm run build
 - GET /api/me returns the signed-in user's { id, name }, or HTTP 401 when nobody is signed in. The page compares this ID with the trip's driver_id.
 - The driver sees Edit and Cancel on their own trip. Everyone else sees Request a Seat, disabled when the trip is full or cancelled. User Story 7 wires up Edit and Cancel, and User Story 5 wires up Request a Seat.
 - Once User Story 1 lands, its middleware only needs to set req.user; /api/me and the detail page then work with real accounts.
+
+### User Story 10: Looking for a Ride
+
+- Choose **Request a ride** in the navigation to open `/ride-requests/new`.
+  Enter a destination and the earliest and latest departure dates/times.
+  The form uses **Los Angeles time**, even when the browser is in another timezone.
+- The destination is required and limited to 120 characters after trimming.
+  The window must start in the future and end strictly after its start.
+  Overnight windows are supported. Invalid entries show inline errors; a failed
+  submission keeps the entered values so the rider can correct or retry it.
+- Successful posting returns to `/trips?view=requests` with a confirmation.
+  The **Looking for a Ride** tab lists requests, including those with no offers,
+  ordered by earliest departure and then request ID. A request stays listed until
+  its latest departure has passed, including while its window is already open.
+- Search requests by a partial destination (case-insensitive), the Los Angeles
+  calendar date of the **start** of the window, or both. The tab and applied
+  filters survive refresh and Back/Forward navigation. **Clear filters** keeps
+  the requests tab selected. Price, seat, and sort controls apply only to trips;
+  switching tabs keeps destination/date and drops those trip-specific filters.
+- Each request has an **Offer a Ride** link to `/trips/new?ride_request=<id>`.
+  The trip form loads the request by ID, prefills the destination and earliest
+  departure, and shows the complete requested window. The driver can edit the
+  fields and supply the pickup point, capacity, and price. This offer form also
+  interprets departure input in Los Angeles time and supports refreshing its link.
+- Opening an offer link does not create a trip. Submitting the form creates a
+  normal trip; it does not reserve a seat or remove the rider's request.
+  Unknown or invalid request links show an error and a link back to requests.
+  A failed lookup can be retried before filling out the trip form.
+
+The API uses these endpoints:
+
+| Endpoint | Behavior |
+| -------- | -------- |
+| `POST /api/ride-requests` | Requires a signed-in user; accepts `destination`, `earliest_departure`, and `latest_departure`. Returns HTTP 201 with the request and a `Location` header, HTTP 400 with field-specific `errors`, or HTTP 401 with an `error`. |
+| `GET /api/ride-requests` | Public list with optional `destination` and `date=YYYY-MM-DD` filters. Returns HTTP 200 with an array, including `[]` for no matches. Invalid or repeated filters return HTTP 400 with `errors`. |
+| `GET /api/ride-requests/:id` | Public request details. Returns HTTP 200, HTTP 400 for an invalid ID, or HTTP 404 for an unknown request. Errors use an `error` message. |
+
+POST timestamps must be ISO 8601 values with an explicit timezone. Responses
+normalize them to UTC. The server generates `id`, `rider_id`, and `created_at`;
+the client cannot choose the requester identity. For example:
+
+```json
+{
+  "destination": "LAX Terminal 4",
+  "earliest_departure": "2099-06-02T14:00:00-07:00",
+  "latest_departure": "2099-06-02T16:00:00-07:00"
+}
+```
+
+**Integration still pending:** ride requests currently live in a separate
+in-memory array and disappear when the backend restarts. Real login also remains
+unmerged. Use `DEMO_AUTH=1` for the local demo described above. The proposed
+`ride_requests` table and integration requirements are in
+[the schema draft](docs/api-design.md#ride_requests-us10).
+
+Once the shared implementations are available, coordinate with **Jaivin** to
+connect real authentication and verify signed-in/signed-out request creation,
+and with **Raghav** to add PostgreSQL storage and a restart-persistence test.
+Those integration tests remain outstanding; the current tests use injected
+users or demo authentication and in-memory storage.
+
+The US10 implementation checkpoint passed 49 backend tests, 14 frontend unit
+tests, 40 Chromium browser tests, client lint, and the production build.
+The checks can be run from the repository root with:
+
+```bash
+cd server
+npm test
+cd ../client
+npm test
+npm run lint
+npm run build
+npm run test:e2e
+```
+
+The browser tests cover request creation, validation, filtering, tab/history
+restoration, requests without offers, prefilled offers, and recovery from failed
+requests. They also check Los Angeles times from a browser in another timezone.
+See the browser setup instructions below for installing Chromium and the ports
+used by the suite.
+
 ### User Story 12: Sort and advanced filters
 
 - Combine destination and departure date with a maximum price per seat and a
