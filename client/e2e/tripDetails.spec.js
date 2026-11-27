@@ -34,7 +34,7 @@ test('the driver sees Edit and Cancel instead of Request a Seat on their own tri
   await expect(page.locator('.trip-facts').getByText('Demo Driver (you)')).toBeVisible()
   await expect(page.getByText('No notes from the driver.')).toBeVisible()
 
-  await expect(page.getByRole('link', { name: 'Edit', exact: true })).toHaveCount(0)
+  await expect(page.getByRole('link', { name: 'Edit', exact: true })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Cancel' })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Request a Seat' })).toHaveCount(0)
 })
