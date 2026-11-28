@@ -116,6 +116,35 @@ npm run build
 - The driver sees Edit and Cancel on their own trip. Everyone else sees Request a Seat, disabled when the trip is full or cancelled. User Story 7 wires up Edit and Cancel, and User Story 5 wires up Request a Seat.
 - Once User Story 1 lands, its middleware only needs to set req.user; /api/me and the detail page then work with real accounts.
 
+### User Story 7: My trips dashboard
+
+- `/dashboard` ("My trips" in the navbar) has two sections. **Driving** lists
+  the trips you posted with their status (Upcoming, Full, Departed or
+  Cancelled), open seats, accepted riders and pending requests. **Riding** lists
+  the seats you requested with their status (Pending, Accepted, Declined or
+  Trip cancelled).
+- The driver can **Edit** or **Cancel** an upcoming trip from the dashboard or
+  the trip page. Edit opens `/trips/:id/edit`, which uses the same form as
+  posting. Cancel asks for confirmation first.
+
+| Endpoint | Behavior |
+| -------- | -------- |
+| `GET /api/me/trips` | `{ driving, riding }` for the signed-in user, earliest departure first. 401 when signed out. |
+| `PATCH /api/trips/:id` | Driver edits `origin`, `destination`, `departure_time`, `seats_total`, `price` or `notes`. 200, 400, 401, 403, 404 or 409. |
+| `POST /api/trips/:id/cancel` | Driver cancels the trip. Sets `status: "cancelled"` and notifies riders. 200, 401, 403, 404 or 409. |
+
+- Edits are validated with the same rules as posting. `seats_total` can't go
+  below the number of accepted riders, and every edit recalculates
+  `seats_available` as `seats_total` minus accepted riders.
+- The request body can't change `id`, `driver_id`, `status` or
+  `seats_available`; only the six fields above are read.
+- Cancelled and departed trips can't be edited or cancelled (409). Cancelling
+  keeps the trip and its seat requests and notifies every rider with a pending
+  or accepted request once, through `notify.tripCancelled` (User Story 9).
+- The rules live in `server/tripManagement.js` and `client/src/utils/myTrips.js`
+  as plain functions with unit tests. The shared form lives in
+  `client/src/components/TripForm.jsx`.
+
 ### User Story 10: Looking for a Ride
 
 - Choose **Request a ride** in the navigation to open `/ride-requests/new`.
