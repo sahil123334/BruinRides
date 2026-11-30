@@ -3,6 +3,9 @@ import CreateTripPage from './pages/CreateTripPage.jsx'
 import TripDetailPage from './pages/TripDetailPage.jsx'
 import BrowseTripsPage from './pages/BrowseTripsPage.jsx'
 import CreateRideRequestPage from './pages/CreateRideRequestPage.jsx'
+import NotificationsPage from './pages/NotificationsPage.jsx'
+import NotificationBell from './components/NotificationBell.jsx'
+import DemoUserSwitcher from './components/DemoUserSwitcher.jsx'
 import './App.css'
 
 function App() {
@@ -14,6 +17,8 @@ function App() {
           <Link to="/trips">Find a ride</Link>
           <Link to="/trips/new">Post a trip</Link>
           <Link to="/ride-requests/new">Request a ride</Link>
+          <NotificationBell />
+          {import.meta.env.DEV && <DemoUserSwitcher />}
         </nav>
       </header>
       <main className="page-container">
@@ -23,6 +28,7 @@ function App() {
           <Route path="/trips/new" element={<CreateTripPage />} />
           <Route path="/ride-requests/new" element={<CreateRideRequestPage />} />
           <Route path="/trips/:id" element={<TripDetailPage />} />
+          <Route path="/notifications" element={<NotificationsPage />} />
           <Route path="*" element={<p>Page not found. <Link to="/trips/new">Post a trip</Link></p>} />
         </Routes>
       </main>

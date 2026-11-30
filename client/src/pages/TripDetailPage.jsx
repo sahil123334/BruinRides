@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link, useLocation, useParams } from 'react-router-dom'
+import { seatRequestState } from '../utils/seatRequestState.js'
 
 const departureFormat = new Intl.DateTimeFormat('en-US', {
   timeZone: 'America/Los_Angeles',
@@ -11,6 +12,17 @@ async function loadViewer(signal) {
   // A failed or signed-out lookup just means its not driver but doesnt' block page
   try {
     const response = await fetch('/api/me', { signal })
+    return response.ok ? await response.json() : null
+  } catch (error) {
+    if (error.name === 'AbortError') throw error
+    return null
+  }
+}
+
+async function loadMyRequest(id, signal) {
+  // Signed out or a failed lookup just means "no request yet".
+  try {
+    const response = await fetch(`/api/trips/${id}/seat-requests/mine`, { signal })
     return response.ok ? await response.json() : null
   } catch (error) {
     if (error.name === 'AbortError') throw error
@@ -38,8 +50,11 @@ function TripDetailPage() {
     id: null,
     trip: null,
     viewer: null,
+    myRequest: null,
     error: null,
   })
+  const [busy, setBusy] = useState(false)
+  const [actionError, setActionError] = useState(null)
 
   useEffect(() => {
     const controller = new AbortController()
@@ -47,9 +62,11 @@ function TripDetailPage() {
     Promise.all([
       loadTrip(id, controller.signal),
       loadViewer(controller.signal),
+      loadMyRequest(id, controller.signal),
     ])
-      .then(([trip, viewer]) => {
-        setResult({ id, trip, viewer, error: null })
+      .then(([trip, viewer, myRequest]) => {
+        setResult({ id, trip, viewer, myRequest, error: null })
+        setActionError(null)
       })
       .catch((requestError) => {
         if (requestError.name === 'AbortError') return
@@ -58,17 +75,41 @@ function TripDetailPage() {
           ? 'Trip not found. It may have been removed or the link is wrong.'
           : 'Could not load this trip. Please try again.'
 
-        setResult({ id, trip: null, viewer: null, error })
+        setResult({ id, trip: null, viewer: null, myRequest: null, error })
       })
 
     return () => controller.abort()
   }, [id])
 
   // Ignore results that belong to a previously viewed trip.
-  const { trip, viewer, error } =
+  const { trip, viewer, myRequest, error } =
     result.id === id
       ? result
-      : { trip: null, viewer: null, error: null }
+      : { trip: null, viewer: null, myRequest: null, error: null }
+
+  // User Story 5: request a seat, or withdraw a pending request.
+  async function handleSeatAction(action) {
+    setBusy(true)
+    setActionError(null)
+    try {
+      const response =
+        action === 'request'
+          ? await fetch(`/api/trips/${id}/seat-requests`, { method: 'POST' })
+          : await fetch(`/api/seat-requests/${myRequest.id}`, { method: 'DELETE' })
+
+      if (!response.ok) {
+        const body = await response.json().catch(() => ({}))
+        setActionError(body.error || 'Something went wrong. Please try again.')
+        return
+      }
+      const nextRequest = action === 'request' ? await response.json() : null
+      setResult((current) => ({ ...current, myRequest: nextRequest }))
+    } catch {
+      setActionError('Could not reach the server. Please try again.')
+    } finally {
+      setBusy(false)
+    }
+  }
 
   if (error) {
     return (
@@ -151,7 +192,7 @@ function TripDetailPage() {
         The code being pushed now for User Story 4 only decides which buttons appear. 
         Their behavior will come later:
         Edit and Cancel belong to User Story 7 (My trips dashboard), and
-        Request a Seat belongs to User Story 5 on click will handle those stories
+        Request a Seat / Withdraw is User Story 5 (SeatRequestButton below).
       */}
       <div className="trip-actions">
         {isDriver ? (
@@ -173,15 +214,19 @@ function TripDetailPage() {
             </button>
           </>
         ) : (
-          <button
-            type="button"
-            className="primary-button"
-            disabled={isCancelled || isFull}
-          >
-            Request a Seat
-          </button>
+          <SeatRequestButton
+            state={seatRequestState({ trip, viewer, myRequest })}
+            busy={busy}
+            onAction={handleSeatAction}
+          />
         )}
       </div>
+
+      {actionError && (
+        <p className="form-error" role="alert">
+          {actionError}
+        </p>
+      )}
 
       <div className="search-actions">
         <Link className="secondary-link" to="/trips">
@@ -193,6 +238,26 @@ function TripDetailPage() {
         </Link>
       </div>
     </section>
+  )
+}
+
+function SeatRequestButton({ state, busy, onAction }) {
+  return (
+    <>
+      <button
+        type="button"
+        className={state.action === 'withdraw' ? 'danger-button' : 'primary-button'}
+        disabled={state.disabled || busy}
+        onClick={() => onAction(state.action)}
+      >
+        {busy ? 'Saving...' : state.label}
+      </button>
+      {state.note && (
+        <p className="seat-request-note" role="status">
+          {state.note}
+        </p>
+      )}
+    </>
   )
 }
 

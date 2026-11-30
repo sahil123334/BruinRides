@@ -259,3 +259,50 @@ npm run dev
 
 ## Team
 Sahil Reddy, Jaivin Phabiani, Shreyam Battacharya, Akhil Byju, Raghav Arul
+
+### User Story 5: Request a seat
+
+- On `/trips/:id`, a signed-in rider clicks **Request a Seat** to create a
+  pending request; the button becomes **Withdraw request**. Accepted or declined
+  requests show as "Seat confirmed" / "Request declined".
+- Requests are blocked (HTTP 409 with an `error`) when the user is the driver,
+  already has a request on the trip, or the trip is full, cancelled, or departed.
+  Pending requests do **not** use up seats; User Story 6 decrements
+  `seats_available` when it accepts.
+
+| Endpoint | Behavior |
+| -------- | -------- |
+| `POST /api/trips/:id/seat-requests` | Creates a pending request. 201, 400, 401, 404, or 409. |
+| `GET /api/trips/:id/seat-requests/mine` | The signed-in user's request on the trip, or `null`. |
+| `GET /api/trips/:id/seat-requests` | Driver only (403 otherwise): every request on the trip. |
+| `DELETE /api/seat-requests/:id` | Withdraws your own pending request. 204, 404, or 409. |
+
+Seat requests live in `app.locals.seatRequests` (in memory) with fields
+`id, trip_id, rider_id, rider_name, status, created_at`.
+
+### User Story 9: Request notifications
+
+- The navbar shows **Notifications** with an unread badge (refreshes every 10s
+  and on navigation). `/notifications` lists them newest first; clicking one marks
+  it read and opens the trip. **Mark all as read** clears the badge.
+- Already sent automatically: request submitted and withdrawn (to the driver).
+- **For US6 and US7:** call the helpers on `app.locals.notify` in your routes:
+  - `notify.seatRequestStatusChanged(trip, request)` after setting
+    `request.status` to `"accepted"` or `"declined"` (notifies the rider).
+  - `notify.tripCancelled(trip, app.locals.seatRequests)` after cancelling
+    (notifies every pending/accepted rider once).
+
+| Endpoint | Behavior |
+| -------- | -------- |
+| `GET /api/notifications` | The signed-in user's notifications, newest first. |
+| `GET /api/notifications/unread-count` | `{ count }` |
+| `POST /api/notifications/:id/read` | Marks one read (404 if not yours). |
+| `POST /api/notifications/read-all` | Marks all read. 204. |
+
+### Demo: testing as two users (until User Story 1 lands)
+
+With `DEMO_AUTH=1`, the dev build shows a **Demo user** dropdown in the navbar.
+Post a trip as Demo Driver, switch to Demo User 201 to request a seat, then
+switch back to see the notification. This sends an `X-Demo-User-Id` header that
+the server only honours in demo mode. Delete `DemoUserSwitcher.jsx`,
+`utils/demoUser.js`, and the header check in `getCurrentUser` once real login exists.

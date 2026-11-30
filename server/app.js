@@ -5,6 +5,13 @@ const { validateTrip } = require("./tripValidation");
 const { validateSearch, searchTrips } = require("./tripSearch");
 const { validateRideRequest } = require("./rideRequestValidation");
 const { validateRideRequestSearch, searchRideRequests } = require("./rideRequestSearch");
+const {
+  seatRequestBlockReason,
+  findRequest,
+  createSeatRequest,
+  withdrawSeatRequest,
+} = require("./seatRequests");
+const { createNotificationStore } = require("./notifications");
 
 function getCurrentUser(req) {
   // User Story 1 will supply req.user through its authentication middleware.
@@ -12,13 +19,39 @@ function getCurrentUser(req) {
 
   // Opt-in local demo only. Never use this as production authentication.
   if (process.env.NODE_ENV !== "production" && process.env.DEMO_AUTH === "1") {
+    // Lets you act as a second demo user (e.g. a rider) by sending the
+    // X-Demo-User-Id header. The client's dev-only user switcher sets it.
+    const demoId = Number(req.get("X-Demo-User-Id"));
+    if (Number.isSafeInteger(demoId) && demoId > 0 && demoId !== 999) {
+      return { id: demoId, name: `Demo User ${demoId}` };
+    }
     return { id: 999, name: "Demo Driver" };
   }
   return null;
 }
 
-function createApp({ trips = stubTrips, rideRequests = [], currentUser = getCurrentUser } = {}) {
+function signedInUser(currentUser, req) {
+  const user = currentUser(req);
+  return user && Number.isSafeInteger(user.id) && user.id > 0 ? user : null;
+}
+
+function parseId(value) {
+  const id = Number(value);
+  return Number.isSafeInteger(id) && id > 0 ? id : null;
+}
+
+function createApp({
+  trips = stubTrips,
+  rideRequests = [],
+  seatRequests = [],
+  notifications = [],
+  currentUser = getCurrentUser,
+} = {}) {
   const app = express();
+  const notify = createNotificationStore(notifications);
+  // Shared with other stories' routes (US6 accept/decline, US7 cancel).
+  app.locals.seatRequests = seatRequests;
+  app.locals.notify = notify;
   app.use(cors());
   app.use(express.json({ limit: "16kb" }));
 
@@ -123,6 +156,99 @@ function createApp({ trips = stubTrips, rideRequests = [], currentUser = getCurr
       return res.status(404).json({ error: "Trip not found" });
     }
     return res.json(trip);
+  });
+
+  // ---- User Story 5: Request a seat ----
+
+  // The signed-in user's request on this trip, or null. Drives the button state.
+  app.get("/api/trips/:id/seat-requests/mine", (req, res) => {
+    const user = signedInUser(currentUser, req);
+    if (!user) return res.status(401).json({ error: "Not signed in." });
+    const id = parseId(req.params.id);
+    if (!id) return res.status(400).json({ error: "Invalid trip id" });
+    if (!trips.some((trip) => trip.id === id)) return res.status(404).json({ error: "Trip not found" });
+    return res.json(findRequest(seatRequests, id, user.id));
+  });
+
+  // Driver-only list of requests on their trip (for US6 / US7 to build on).
+  app.get("/api/trips/:id/seat-requests", (req, res) => {
+    const user = signedInUser(currentUser, req);
+    if (!user) return res.status(401).json({ error: "Not signed in." });
+    const id = parseId(req.params.id);
+    if (!id) return res.status(400).json({ error: "Invalid trip id" });
+    const trip = trips.find((item) => item.id === id);
+    if (!trip) return res.status(404).json({ error: "Trip not found" });
+    if (trip.driver_id !== user.id) {
+      return res.status(403).json({ error: "Only the driver can see this trip's requests." });
+    }
+    return res.json(seatRequests.filter((request) => request.trip_id === id));
+  });
+
+  app.post("/api/trips/:id/seat-requests", (req, res) => {
+    const user = signedInUser(currentUser, req);
+    if (!user) return res.status(401).json({ error: "Sign in to request a seat." });
+    const id = parseId(req.params.id);
+    if (!id) return res.status(400).json({ error: "Invalid trip id" });
+    const trip = trips.find((item) => item.id === id);
+    if (!trip) return res.status(404).json({ error: "Trip not found" });
+
+    const reason = seatRequestBlockReason(trip, user, seatRequests);
+    if (reason) return res.status(409).json({ error: reason });
+
+    const request = createSeatRequest(seatRequests, trip, user);
+    notify.seatRequested(trip, request);
+    return res.location(`/api/seat-requests/${request.id}`).status(201).json(request);
+  });
+
+  app.delete("/api/seat-requests/:id", (req, res) => {
+    const user = signedInUser(currentUser, req);
+    if (!user) return res.status(401).json({ error: "Not signed in." });
+    const id = parseId(req.params.id);
+    if (!id) return res.status(400).json({ error: "Invalid seat request id" });
+    const request = seatRequests.find((item) => item.id === id);
+    // Someone else's request looks the same as a missing one.
+    if (!request || request.rider_id !== user.id) {
+      return res.status(404).json({ error: "Seat request not found" });
+    }
+    if (request.status !== "pending") {
+      return res.status(409).json({ error: "Only pending requests can be withdrawn." });
+    }
+
+    withdrawSeatRequest(seatRequests, request);
+    const trip = trips.find((item) => item.id === request.trip_id);
+    if (trip) notify.seatRequestWithdrawn(trip, request);
+    return res.status(204).end();
+  });
+
+  // ---- User Story 9: Request notifications ----
+
+  app.get("/api/notifications", (req, res) => {
+    const user = signedInUser(currentUser, req);
+    if (!user) return res.status(401).json({ error: "Not signed in." });
+    return res.json(notify.listFor(user.id));
+  });
+
+  app.get("/api/notifications/unread-count", (req, res) => {
+    const user = signedInUser(currentUser, req);
+    if (!user) return res.status(401).json({ error: "Not signed in." });
+    return res.json({ count: notify.unreadCount(user.id) });
+  });
+
+  app.post("/api/notifications/read-all", (req, res) => {
+    const user = signedInUser(currentUser, req);
+    if (!user) return res.status(401).json({ error: "Not signed in." });
+    notify.markAllRead(user.id);
+    return res.status(204).end();
+  });
+
+  app.post("/api/notifications/:id/read", (req, res) => {
+    const user = signedInUser(currentUser, req);
+    if (!user) return res.status(401).json({ error: "Not signed in." });
+    const id = parseId(req.params.id);
+    if (!id) return res.status(400).json({ error: "Invalid notification id" });
+    const notification = notify.markRead(user.id, id);
+    if (!notification) return res.status(404).json({ error: "Notification not found" });
+    return res.json(notification);
   });
 
   return app;
