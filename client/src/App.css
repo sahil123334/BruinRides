@@ -106,3 +106,31 @@
   .field-row, .trip-facts { grid-template-columns: 1fr; }
   .trip-facts .wide { grid-column: auto; }
 }
+
+/* User Story 5: seat request */
+.seat-request-note { margin: 8px 0 0; color: #4a5a6a; font-size: 0.95rem; }
+
+/* User Story 9: notifications */
+.site-header nav { align-items: center; }
+.notification-link { position: relative; }
+.unread-badge {
+  display: inline-block; min-width: 18px; margin-left: 6px; padding: 1px 6px;
+  border-radius: 999px; background: #c62828; color: #fff;
+  font-size: 0.75rem; font-weight: 700; text-align: center;
+}
+.notifications-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.notification-list { list-style: none; margin: 16px 0 0; padding: 0; }
+.notification { border-bottom: 1px solid #e3e8ee; }
+.notification button {
+  display: flex; flex-direction: column; gap: 4px; width: 100%; padding: 12px 8px;
+  border: 0; background: none; text-align: left; font: inherit; cursor: pointer;
+}
+.notification button:hover { background: #f4f7fa; }
+.notification.unread .notification-message { font-weight: 700; }
+.notification.unread button { border-left: 3px solid #2774ae; }
+.notification-time { color: #6b7785; font-size: 0.85rem; }
+.secondary-button {
+  padding: 6px 12px; border: 1px solid #2774ae; border-radius: 4px;
+  background: #fff; color: #2774ae; font: inherit; cursor: pointer;
+}
+.demo-switcher { font-size: 0.85rem; color: #6b7785; }
