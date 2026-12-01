@@ -57,8 +57,9 @@ function createApp({
   app.use(cors());
   app.use(express.json({ limit: "16kb" }));
 
-  // Temporary in-memory users (one list per app) until the PostgreSQL users table exists.
-  const users = [];
+  // Temporary in-memory users (one store per app) until the PostgreSQL users table exists.
+  // Keyed by Google account id ("sub"), which never changes, unlike email.
+  const usersByGoogleId = new Map();
 
   app.post("/api/auth/google", async (req, res) => {
     const { credential } = req.body;
@@ -66,13 +67,16 @@ function createApp({
       return res.status(400).json({ error: "Missing Google credential" });
     }
     const payload = await auth.verifyIdToken(credential);
-    const user = {
-      id: users.length + 1,
-      email: payload.email,
-      name: payload.name,
-      picture: payload.picture,
-    };
-    users.push(user);
+    let user = usersByGoogleId.get(payload.sub);
+    if (!user) {
+      user = {
+        id: usersByGoogleId.size + 1,
+        email: payload.email,
+        name: payload.name,
+        picture: payload.picture,
+      };
+      usersByGoogleId.set(payload.sub, user);
+    }
     return res.json({ user });
   });
 
