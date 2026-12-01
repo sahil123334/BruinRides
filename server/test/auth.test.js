@@ -244,3 +244,24 @@ test("US-1: logging out clears the session cookie", async (t) => {
   assert.equal(response.status, 204);
   assert.match(response.headers.get("set-cookie"), /^bruinrides_session=;.*Expires=Thu, 01 Jan 1970/);
 });
+
+test("US-1: the session cookie lasts 7 days", async (t) => {
+  const url = await startServer(t, { verifyIdToken: async () => JOE });
+
+  const response = await login(url, { credential: "joe-token" });
+
+  assert.match(response.headers.get("set-cookie"), /Max-Age=604800;/);
+});
+
+test("US-1: the session cookie is Secure (HTTPS only) in production", async (t) => {
+  const previous = process.env.NODE_ENV;
+  process.env.NODE_ENV = "production";
+  t.after(() => {
+    process.env.NODE_ENV = previous;
+  });
+  const url = await startServer(t, { verifyIdToken: async () => JOE });
+
+  const response = await login(url, { credential: "joe-token" });
+
+  assert.match(response.headers.get("set-cookie"), /; Secure/);
+});
