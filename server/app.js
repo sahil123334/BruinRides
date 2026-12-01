@@ -65,7 +65,14 @@ function createApp({
   const usersByGoogleId = new Map();
 
   const SESSION_COOKIE = "bruinrides_session";
-  const cookieOptions = { httpOnly: true, sameSite: "lax", path: "/" };
+  const SESSION_DAYS = 7;
+  const cookieOptions = {
+    httpOnly: true, // page scripts can't read it, so XSS can't steal the session
+    sameSite: "lax", // not sent on cross-site POSTs (basic CSRF protection)
+    secure: process.env.NODE_ENV === "production", // HTTPS only once deployed
+    maxAge: SESSION_DAYS * 24 * 60 * 60 * 1000,
+    path: "/",
+  };
 
   function userFromSession(req) {
     try {
@@ -106,7 +113,7 @@ function createApp({
       };
       usersByGoogleId.set(payload.sub, user);
     }
-    res.cookie(SESSION_COOKIE, jwt.sign({ sub: user.id }, auth.jwtSecret), cookieOptions);
+    res.cookie(SESSION_COOKIE, jwt.sign({ sub: user.id }, auth.jwtSecret, { expiresIn: `${SESSION_DAYS}d` }), cookieOptions);
     return res.json({ user });
   });
 
