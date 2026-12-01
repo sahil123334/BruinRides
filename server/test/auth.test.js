@@ -88,3 +88,24 @@ test("US-1: the same student logging in twice keeps the same id", async (t) => {
   assert.equal(first.user.id, 1);
   assert.equal(second.user.id, 1);
 });
+
+test("US-1: a gmail.com account is rejected as not a valid UCLA email", async (t) => {
+  const url = await startServer(t, {
+    verifyIdToken: async () => ({
+      sub: "google-gmail",
+      email: "joe@gmail.com",
+      email_verified: true,
+      name: "Joe Gmail",
+      picture: null,
+    }),
+  });
+
+  const response = await fetch(`${url}/api/auth/google`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ credential: "gmail-token" }),
+  });
+
+  assert.equal(response.status, 403);
+  assert.deepEqual(await response.json(), { error: "not a valid UCLA email" });
+});
