@@ -67,7 +67,7 @@ function createApp({
       return res.status(400).json({ error: "Missing Google credential" });
     }
     const payload = await auth.verifyIdToken(credential);
-    if (!payload.email.endsWith("@g.ucla.edu")) {
+    if (!payload.email_verified || !payload.email.endsWith("@g.ucla.edu")) {
       return res.status(403).json({ error: "not a valid UCLA email" });
     }
     let user = usersByGoogleId.get(payload.sub);
