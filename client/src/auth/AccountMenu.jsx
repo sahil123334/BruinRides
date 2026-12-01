@@ -9,6 +9,9 @@ export default function AccountMenu() {
 
   if (!user) return <GoogleSignInButton />
 
+  // Dev-only demo user: there's no session to log out of.
+  if (user.demo) return <span className="account-name">{user.name} (demo)</span>
+
   return (
     <span className="account-menu">
       {user.picture && (

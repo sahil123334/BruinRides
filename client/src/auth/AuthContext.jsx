@@ -12,7 +12,14 @@ export function AuthProvider({ children }) {
   useEffect(() => {
     fetch('/api/auth/me', { credentials: 'include' })
       .then((res) => (res.ok ? res.json() : { user: null }))
-      .then((data) => setUser(data.user))
+      .then(async (data) => {
+        if (data.user) return data.user
+        // No Google session: the server may still have a dev-only demo user
+        // (DEMO_AUTH=1), which teammates' e2e tests and the demo switcher rely on.
+        const res = await fetch('/api/me', { credentials: 'include' })
+        return res.ok ? { ...(await res.json()), demo: true } : null
+      })
+      .then(setUser)
       .catch(() => setUser(null))
       .finally(() => setLoading(false))
   }, [])
