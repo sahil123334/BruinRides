@@ -1,5 +1,7 @@
 const express = require("express");
 const cors = require("cors");
+const cookieParser = require("cookie-parser");
+const jwt = require("jsonwebtoken");
 const stubTrips = require("./stubTrips");
 const { validateTrip } = require("./tripValidation");
 const { validateSearch, searchTrips } = require("./tripSearch");
@@ -56,10 +58,23 @@ function createApp({
   app.locals.notify = notify;
   app.use(cors());
   app.use(express.json({ limit: "16kb" }));
+  app.use(cookieParser());
 
   // Temporary in-memory users (one store per app) until the PostgreSQL users table exists.
   // Keyed by Google account id ("sub"), which never changes, unlike email.
   const usersByGoogleId = new Map();
+
+  const SESSION_COOKIE = "bruinrides_session";
+  const cookieOptions = { httpOnly: true, sameSite: "lax", path: "/" };
+
+  function userFromSession(req) {
+    try {
+      const { sub } = jwt.verify(req.cookies[SESSION_COOKIE], auth.jwtSecret);
+      return [...usersByGoogleId.values()].find((user) => user.id === sub) || null;
+    } catch {
+      return null; // missing, expired or tampered
+    }
+  }
 
   app.post("/api/auth/google", async (req, res) => {
     const { credential } = req.body;
@@ -91,7 +106,21 @@ function createApp({
       };
       usersByGoogleId.set(payload.sub, user);
     }
+    res.cookie(SESSION_COOKIE, jwt.sign({ sub: user.id }, auth.jwtSecret), cookieOptions);
     return res.json({ user });
+  });
+
+  app.get("/api/auth/me", (req, res) => {
+    const user = userFromSession(req);
+    if (!user) {
+      return res.status(401).json({ error: "Please sign in first" });
+    }
+    return res.json({ user });
+  });
+
+  app.post("/api/auth/logout", (req, res) => {
+    res.clearCookie(SESSION_COOKIE, cookieOptions);
+    return res.status(204).end();
   });
 
   //this lets client know who is signed in so that the drip detail page (US4) can show
