@@ -1,5 +1,7 @@
 const express = require("express");
 const cors = require("cors");
+const cookieParser = require("cookie-parser");
+const jwt = require("jsonwebtoken");
 const stubTrips = require("./stubTrips");
 const { validateTrip } = require("./tripValidation");
 const { validateSearch, searchTrips } = require("./tripSearch");
@@ -15,7 +17,7 @@ const { createNotificationStore } = require("./notifications");
 const { countAcceptedRiders, capacityError, manageTripError } = require("./tripManagement");
 
 function getCurrentUser(req) {
-  // User Story 1 will supply req.user through its authentication middleware.
+  // Set from the session cookie by the User Story 1 middleware in createApp.
   if (req.user) return req.user;
 
   // Opt-in local demo only. Never use this as production authentication.
@@ -47,6 +49,7 @@ function createApp({
   seatRequests = [],
   notifications = [],
   currentUser = getCurrentUser,
+  auth,
 } = {}) {
   const app = express();
   const notify = createNotificationStore(notifications);
@@ -55,6 +58,87 @@ function createApp({
   app.locals.notify = notify;
   app.use(cors());
   app.use(express.json({ limit: "16kb" }));
+  app.use(cookieParser());
+
+  // Temporary in-memory users (one store per app) until the PostgreSQL users table exists.
+  // Keyed by Google account id ("sub"), which never changes, unlike email.
+  const usersByGoogleId = new Map();
+
+  const SESSION_COOKIE = "bruinrides_session";
+  const SESSION_DAYS = 7;
+  const cookieOptions = {
+    httpOnly: true, // page scripts can't read it, so XSS can't steal the session
+    sameSite: "lax", // not sent on cross-site POSTs (basic CSRF protection)
+    secure: process.env.NODE_ENV === "production", // HTTPS only once deployed
+    maxAge: SESSION_DAYS * 24 * 60 * 60 * 1000,
+    path: "/",
+  };
+
+  function userFromSession(req) {
+    try {
+      const { sub } = jwt.verify(req.cookies[SESSION_COOKIE], auth.jwtSecret);
+      return [...usersByGoogleId.values()].find((user) => user.id === sub) || null;
+    } catch {
+      return null; // missing, expired or tampered
+    }
+  }
+
+  app.post("/api/auth/google", async (req, res) => {
+    const { credential } = req.body;
+    if (!credential) {
+      return res.status(400).json({ error: "Missing Google credential" });
+    }
+    let payload;
+    try {
+      payload = await auth.verifyIdToken(credential);
+    } catch {
+      return res.status(401).json({ error: "Invalid Google credential" });
+    }
+    // `hd` is only set for Google Workspace accounts, so a personal account or
+    // another organization can't pass by having a @g.ucla.edu-looking email.
+    if (
+      !payload.email_verified ||
+      !payload.email.endsWith("@g.ucla.edu") ||
+      payload.hd !== "g.ucla.edu"
+    ) {
+      return res.status(403).json({ error: "not a valid UCLA email" });
+    }
+    let user = usersByGoogleId.get(payload.sub);
+    if (!user) {
+      user = {
+        id: usersByGoogleId.size + 1,
+        email: payload.email,
+        name: payload.name,
+        picture: payload.picture,
+      };
+      usersByGoogleId.set(payload.sub, user);
+    }
+    res.cookie(SESSION_COOKIE, jwt.sign({ sub: user.id }, auth.jwtSecret, { expiresIn: `${SESSION_DAYS}d` }), cookieOptions);
+    return res.json({ user });
+  });
+
+  app.get("/api/auth/me", (req, res) => {
+    const user = userFromSession(req);
+    if (!user) {
+      return res.status(401).json({ error: "Please sign in first" });
+    }
+    return res.json({ user });
+  });
+
+  app.post("/api/auth/logout", (req, res) => {
+    res.clearCookie(SESSION_COOKIE, cookieOptions);
+    return res.status(204).end();
+  });
+
+  // Sets req.user for every route below when the session cookie is valid.
+  // Guests pass through; each route decides whether it needs a user.
+  if (auth) {
+    app.use((req, res, next) => {
+      const user = userFromSession(req);
+      if (user) req.user = user;
+      next();
+    });
+  }
 
   //this lets client know who is signed in so that the drip detail page (US4) can show
   // edit/cancel to the driver and request seat to everyone else, US1 can keep this route

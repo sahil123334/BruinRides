@@ -24,3 +24,6 @@ test-results/
 *.njsproj
 *.sln
 *.sw?
+
+# Local secrets (Google client ID); see .env.example
+.env
