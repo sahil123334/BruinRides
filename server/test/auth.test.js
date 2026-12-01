@@ -144,3 +144,34 @@ test("US-1: an unverified @g.ucla.edu email is rejected as not a valid UCLA emai
   assert.equal(response.status, 403);
   assert.deepEqual(await response.json(), { error: "not a valid UCLA email" });
 });
+
+test("US-1: a @g.ucla.edu email from a non-UCLA Google Workspace is rejected", async (t) => {
+  const url = await startServer(t, {
+    verifyIdToken: async () => ({
+      sub: "google-other-org",
+      email: "joe@g.ucla.edu",
+      email_verified: true,
+      hd: "evil.example.com",
+      name: "Joe Bruin",
+      picture: null,
+    }),
+  });
+
+  const response = await login(url, { credential: "other-org-token" });
+
+  assert.equal(response.status, 403);
+  assert.deepEqual(await response.json(), { error: "not a valid UCLA email" });
+});
+
+test("US-1: a credential Google says is invalid is rejected with 401", async (t) => {
+  const url = await startServer(t, {
+    verifyIdToken: async () => {
+      throw new Error("Token used too late");
+    },
+  });
+
+  const response = await login(url, { credential: "expired-token" });
+
+  assert.equal(response.status, 401);
+  assert.deepEqual(await response.json(), { error: "Invalid Google credential" });
+});
