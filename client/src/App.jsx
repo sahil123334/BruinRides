@@ -8,9 +8,13 @@ import DashboardPage from './pages/DashboardPage.jsx'
 import EditTripPage from './pages/EditTripPage.jsx'
 import NotificationBell from './components/NotificationBell.jsx'
 import DemoUserSwitcher from './components/DemoUserSwitcher.jsx'
+import AccountMenu from './auth/AccountMenu.jsx'
+import { useAuth } from './auth/AuthContext.jsx'
 import './App.css'
 
 function App() {
+  const { error } = useAuth()
+
   return (
     <BrowserRouter>
       <header className="site-header">
@@ -22,8 +26,14 @@ function App() {
           <Link to="/dashboard">My trips</Link>
           <NotificationBell />
           {import.meta.env.DEV && <DemoUserSwitcher />}
+          <AccountMenu />
         </nav>
       </header>
+      {error && (
+        <p className="auth-error" role="alert">
+          {error}
+        </p>
+      )}
       <main className="page-container">
         <Routes>
           <Route path="/" element={<Navigate to="/trips" replace />} />
