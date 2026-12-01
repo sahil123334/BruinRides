@@ -57,15 +57,23 @@ function createApp({
   app.use(cors());
   app.use(express.json({ limit: "16kb" }));
 
+  // Temporary in-memory users (one list per app) until the PostgreSQL users table exists.
+  const users = [];
+
   app.post("/api/auth/google", async (req, res) => {
     const { credential } = req.body;
     if (!credential) {
       return res.status(400).json({ error: "Missing Google credential" });
     }
     const payload = await auth.verifyIdToken(credential);
-    return res.json({
-      user: { id: 1, email: payload.email, name: payload.name, picture: payload.picture },
-    });
+    const user = {
+      id: users.length + 1,
+      email: payload.email,
+      name: payload.name,
+      picture: payload.picture,
+    };
+    users.push(user);
+    return res.json({ user });
   });
 
   //this lets client know who is signed in so that the drip detail page (US4) can show
