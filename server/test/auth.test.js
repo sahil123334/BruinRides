@@ -109,3 +109,20 @@ test("US-1: a @ucla.edu account is rejected because only Google @g.ucla.edu acco
   assert.equal(response.status, 403);
   assert.deepEqual(await response.json(), { error: "not a valid UCLA email" });
 });
+
+test("US-1: an account with an empty email is rejected as not a valid UCLA email", async (t) => {
+  const url = await startServer(t, {
+    verifyIdToken: async () => ({
+      sub: "google-no-email",
+      email: "",
+      email_verified: false,
+      name: "No Email",
+      picture: null,
+    }),
+  });
+
+  const response = await login(url, { credential: "no-email-token" });
+
+  assert.equal(response.status, 403);
+  assert.deepEqual(await response.json(), { error: "not a valid UCLA email" });
+});
