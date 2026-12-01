@@ -79,18 +79,45 @@ function DashboardPage() {
   const [actionError, setActionError] = useState('')
 
   useEffect(() => {
-    const controller = new AbortController()
-    fetch('/api/me/trips', { signal: controller.signal })
-      .then(async (response) => {
-        if (response.status === 401) throw new Error('Sign in to see your trips.', { cause: 401 })
+    let active = true
+    let initialLoad = true
+    let loading = false
+    let controller
+
+    async function refresh() {
+      if (document.visibilityState === 'hidden' || loading) return
+      loading = true
+      controller = new AbortController()
+      try {
+        const response = await fetch('/api/me/trips', { signal: controller.signal })
+        if (response.status === 401) throw new Error('Sign in to see your trips.')
         if (!response.ok) throw new Error('Could not load your trips. Please try again.')
-        return response.json()
-      })
-      .then((data) => setState({ data, error: '' }))
-      .catch((error) => {
-        if (error.name !== 'AbortError') setState({ data: null, error: error.message })
-      })
-    return () => controller.abort()
+        const data = await response.json()
+        if (active) setState({ data, error: '' })
+      } catch (error) {
+        if (active && error.name !== 'AbortError' && initialLoad) {
+          setState({ data: null, error: error.message })
+        }
+      } finally {
+        initialLoad = false
+        loading = false
+      }
+    }
+
+    const refreshWhenVisible = () => {
+      if (document.visibilityState !== 'hidden') refresh()
+    }
+    refresh()
+    const timer = setInterval(refresh, 2000)
+    document.addEventListener('visibilitychange', refreshWhenVisible)
+    window.addEventListener('focus', refreshWhenVisible)
+    return () => {
+      active = false
+      controller?.abort()
+      clearInterval(timer)
+      document.removeEventListener('visibilitychange', refreshWhenVisible)
+      window.removeEventListener('focus', refreshWhenVisible)
+    }
   }, [attempt])
 
   async function handleDecision(requestId, decision) {
