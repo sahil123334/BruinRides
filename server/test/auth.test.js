@@ -109,3 +109,25 @@ test("US-1: a gmail.com account is rejected as not a valid UCLA email", async (t
   assert.equal(response.status, 403);
   assert.deepEqual(await response.json(), { error: "not a valid UCLA email" });
 });
+
+test("US-1: a @ucla.edu account is rejected because only Google @g.ucla.edu accounts are allowed", async (t) => {
+  const url = await startServer(t, {
+    verifyIdToken: async () => ({
+      sub: "google-ucla",
+      email: "joe@ucla.edu",
+      email_verified: true,
+      hd: "ucla.edu",
+      name: "Joe Bruin",
+      picture: null,
+    }),
+  });
+
+  const response = await fetch(`${url}/api/auth/google`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ credential: "ucla-edu-token" }),
+  });
+
+  assert.equal(response.status, 403);
+  assert.deepEqual(await response.json(), { error: "not a valid UCLA email" });
+});
