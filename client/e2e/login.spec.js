@@ -100,3 +100,36 @@ test('logging out returns to the Sign in with Google button', async ({ page }) =
   await expect.poll(() => loggedOut).toBe(true)
   await expect(header(page).getByRole('button', { name: 'Sign in with Google' })).toBeVisible()
 })
+
+// --- Pages that need a logged-in student ---
+
+const PAGES_THAT_NEED_LOGIN = [
+  ['/trips/new', 'Sign in to post a trip'],
+  ['/ride-requests/new', 'Sign in to request a ride'],
+  ['/dashboard', 'Sign in to see your trips'],
+  ['/notifications', 'Sign in to see your notifications'],
+  ['/trips/1/edit', 'Sign in to edit your trip'],
+]
+
+for (const [path, heading] of PAGES_THAT_NEED_LOGIN) {
+  test(`a guest opening ${path} gets "${heading}" with a sign-in button`, async ({ page }) => {
+    await asGuest(page)
+
+    await page.goto(path)
+
+    const prompt = page.locator('.login-prompt')
+    await expect(prompt.getByRole('heading', { name: heading })).toBeVisible()
+    await expect(prompt.getByRole('button', { name: 'Sign in with Google' })).toBeVisible()
+  })
+}
+
+test('signing in from the prompt shows the Post a trip form without a reload', async ({ page }) => {
+  await asGuest(page)
+  await page.route('**/api/auth/google', (route) => route.fulfill({ json: { user: JOE } }))
+  await page.goto('/trips/new')
+
+  await page.locator('.login-prompt').getByRole('button', { name: 'Sign in with Google' }).click()
+
+  await expect(page.getByLabel('Starting point')).toBeVisible()
+  await expect(page.locator('.login-prompt')).toHaveCount(0)
+})
