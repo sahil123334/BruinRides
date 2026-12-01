@@ -11,6 +11,11 @@ export default defineConfig({
   projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
   webServer: [
     { command: 'node index.js', cwd: '../server', port: 3001, env: { DEMO_AUTH: '1', NODE_ENV: 'test' } },
-    { command: 'npm run dev -- --host 127.0.0.1 --port 5174 --strictPort', port: 5174 },
+    {
+      command: 'npm run dev -- --host 127.0.0.1 --port 5174 --strictPort',
+      port: 5174,
+      // Placeholder so the sign-in button renders; e2e/login.spec.js fakes Google.
+      env: { VITE_GOOGLE_CLIENT_ID: 'e2e-test-client-id' },
+    },
   ],
 })
