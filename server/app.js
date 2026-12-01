@@ -17,7 +17,7 @@ const { createNotificationStore } = require("./notifications");
 const { countAcceptedRiders, capacityError, manageTripError } = require("./tripManagement");
 
 function getCurrentUser(req) {
-  // User Story 1 will supply req.user through its authentication middleware.
+  // Set from the session cookie by the User Story 1 middleware in createApp.
   if (req.user) return req.user;
 
   // Opt-in local demo only. Never use this as production authentication.
@@ -129,6 +129,16 @@ function createApp({
     res.clearCookie(SESSION_COOKIE, cookieOptions);
     return res.status(204).end();
   });
+
+  // Sets req.user for every route below when the session cookie is valid.
+  // Guests pass through; each route decides whether it needs a user.
+  if (auth) {
+    app.use((req, res, next) => {
+      const user = userFromSession(req);
+      if (user) req.user = user;
+      next();
+    });
+  }
 
   //this lets client know who is signed in so that the drip detail page (US4) can show
   // edit/cancel to the driver and request seat to everyone else, US1 can keep this route
