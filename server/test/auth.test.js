@@ -3,8 +3,8 @@ const assert = require("node:assert/strict");
 const { createApp } = require("../app");
 
 // Google token verification is stubbed: unit tests never call Google.
-async function startServer(t, { verifyIdToken = async () => ({}) } = {}) {
-  const app = createApp({ auth: { verifyIdToken, jwtSecret: "test-secret" } });
+async function startServer(t, { verifyIdToken = async () => ({}), trips = [] } = {}) {
+  const app = createApp({ trips, auth: { verifyIdToken, jwtSecret: "test-secret" } });
   const server = await new Promise((resolve) => {
     const listener = app.listen(0, "127.0.0.1", () => resolve(listener));
   });
@@ -264,4 +264,38 @@ test("US-1: the session cookie is Secure (HTTPS only) in production", async (t) 
   const response = await login(url, { credential: "joe-token" });
 
   assert.match(response.headers.get("set-cookie"), /; Secure/);
+});
+
+// --- The rest of the app uses the logged-in user ---
+
+test("US-1: GET /api/me returns the logged-in student", async (t) => {
+  const url = await startServer(t, { verifyIdToken: async () => JOE });
+  const cookie = sessionCookie(await login(url, { credential: "joe-token" }));
+
+  const response = await fetch(`${url}/api/me`, { headers: { Cookie: cookie } });
+
+  assert.equal(response.status, 200);
+  assert.deepEqual(await response.json(), { id: 1, name: "Joe Bruin" });
+});
+
+test("US-1: a posted trip uses the logged-in student as the driver", async (t) => {
+  const url = await startServer(t, { verifyIdToken: async () => JOE });
+  const cookie = sessionCookie(await login(url, { credential: "joe-token" }));
+
+  const response = await fetch(`${url}/api/trips`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Cookie: cookie },
+    body: JSON.stringify({
+      origin: "UCLA",
+      destination: "LAX",
+      departure_time: "2099-06-02T14:00:00.000Z",
+      seats_total: 3,
+      price: 15,
+    }),
+  });
+
+  assert.equal(response.status, 201);
+  const trip = await response.json();
+  assert.equal(trip.driver_id, 1);
+  assert.equal(trip.driver_name, "Joe Bruin");
 });
