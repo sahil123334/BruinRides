@@ -24,3 +24,30 @@ test("US-1: logging in without a Google credential is rejected with 400", async 
   assert.equal(response.status, 400);
   assert.deepEqual(await response.json(), { error: "Missing Google credential" });
 });
+
+test("US-1: a verified @g.ucla.edu account logs in and gets its user info back", async (t) => {
+  const url = await startServer(t, {
+    verifyIdToken: async (credential) => {
+      assert.equal(credential, "valid-ucla-token");
+      return {
+        sub: "google-123",
+        email: "joe@g.ucla.edu",
+        email_verified: true,
+        hd: "g.ucla.edu",
+        name: "Joe Bruin",
+        picture: "https://example.com/joe.png",
+      };
+    },
+  });
+
+  const response = await fetch(`${url}/api/auth/google`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ credential: "valid-ucla-token" }),
+  });
+
+  assert.equal(response.status, 200);
+  assert.deepEqual(await response.json(), {
+    user: { id: 1, email: "joe@g.ucla.edu", name: "Joe Bruin", picture: "https://example.com/joe.png" },
+  });
+});
