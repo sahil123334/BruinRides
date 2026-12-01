@@ -47,6 +47,7 @@ function createApp({
   seatRequests = [],
   notifications = [],
   currentUser = getCurrentUser,
+  auth,
 } = {}) {
   const app = express();
   const notify = createNotificationStore(notifications);
@@ -56,8 +57,15 @@ function createApp({
   app.use(cors());
   app.use(express.json({ limit: "16kb" }));
 
-  app.post("/api/auth/google", (req, res) => {
-    return res.status(400).json({ error: "Missing Google credential" });
+  app.post("/api/auth/google", async (req, res) => {
+    const { credential } = req.body;
+    if (!credential) {
+      return res.status(400).json({ error: "Missing Google credential" });
+    }
+    const payload = await auth.verifyIdToken(credential);
+    return res.json({
+      user: { id: 1, email: payload.email, name: payload.name, picture: payload.picture },
+    });
   });
 
   //this lets client know who is signed in so that the drip detail page (US4) can show
