@@ -57,6 +57,10 @@ function TripDetailPage() {
   })
   const [busy, setBusy] = useState(false)
   const [actionError, setActionError] = useState(null)
+  const tripId = result.trip?.id
+  const tripDriverId = result.trip?.driver_id
+  const viewerId = result.viewer?.id
+  const requestStatus = result.myRequest?.status
 
   useEffect(() => {
     const controller = new AbortController()
@@ -82,6 +86,61 @@ function TripDetailPage() {
 
     return () => controller.abort()
   }, [id])
+
+  // Keep an open rider view current while a driver responds from My trips.
+  useEffect(() => {
+    if (
+      result.id !== id ||
+      tripId === undefined ||
+      viewerId === undefined ||
+      viewerId === tripDriverId ||
+      requestStatus !== 'pending'
+    ) return undefined
+
+    let active = true
+    let inFlight = false
+    let controller
+
+    async function refreshRequestStatus() {
+      if (document.visibilityState === 'hidden' || inFlight) return
+      inFlight = true
+      controller = new AbortController()
+      try {
+        const [tripResponse, requestResponse] = await Promise.all([
+          fetch(`/api/trips/${id}`, { signal: controller.signal }),
+          fetch(`/api/trips/${id}/seat-requests/mine`, { signal: controller.signal }),
+        ])
+        if (!tripResponse.ok || !requestResponse.ok) return
+        const [nextTrip, nextRequest] = await Promise.all([
+          tripResponse.json(),
+          requestResponse.json(),
+        ])
+        if (active) {
+          setResult((current) => current.id === id
+            ? { ...current, trip: nextTrip, myRequest: nextRequest }
+            : current)
+        }
+      } catch (error) {
+        if (error.name !== 'AbortError') return
+      } finally {
+        inFlight = false
+      }
+    }
+
+    const refreshWhenVisible = () => {
+      if (document.visibilityState !== 'hidden') refreshRequestStatus()
+    }
+    const timer = setInterval(refreshRequestStatus, 2000)
+    document.addEventListener('visibilitychange', refreshWhenVisible)
+    window.addEventListener('focus', refreshWhenVisible)
+    return () => {
+      active = false
+      controller?.abort()
+      clearInterval(timer)
+      document.removeEventListener('visibilitychange', refreshWhenVisible)
+      window.removeEventListener('focus', refreshWhenVisible)
+    }
+  }, [id, result.id, tripId, tripDriverId, viewerId, requestStatus])
 
   // Ignore results that belong to a previously viewed trip.
   const { trip, viewer, myRequest, error } =

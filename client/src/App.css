@@ -105,6 +105,7 @@
 @media (max-width: 520px) {
   .field-row, .trip-facts { grid-template-columns: 1fr; }
   .trip-facts .wide { grid-column: auto; }
+  .pending-request-list > li { align-items: flex-start; flex-direction: column; }
 }
 
 /* User Story 5: seat request */
@@ -153,6 +154,9 @@ a.primary-button, a.danger-button { display: inline-block; text-decoration: none
 .trip-summary h3 a { color: #245d8d; }
 .trip-summary .trip-actions { margin: 16px 0 0; }
 .request-list { margin: 4px 0 0; padding-left: 20px; }
+.pending-request-list > li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 0; }
+.request-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.request-actions button { padding: 6px 10px; }
 .muted { color: #555; }
 
 /* User Story 1: sign-in control in the header */
