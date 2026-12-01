@@ -1,5 +1,25 @@
-import { parseLosAngelesTime } from './losAngelesTime.js'
-
+import { formatLosAngelesInput, parseLosAngelesTime } from './losAngelesTime.js'
+// blank values for the trip form (fromus2 post page)
+export const emptyTripForm = {
+  origin: '',
+  destination: '',
+  departure_time: '',
+  seats_total: '1',
+  price: '',
+  notes: '',
+}
+// turns a saved trip back into form values so the us7 edit page starts filled in.
+// time shows in LA time to match the rest of the site
+export function tripToFormValues(trip) {
+  return {
+    origin: trip.origin,
+    destination: trip.destination,
+    departure_time: formatLosAngelesInput(trip.departure_time),
+    seats_total: String(trip.seats_total),
+    price: String(trip.price),
+    notes: trip.notes || '',
+  }
+}
 export function validateTripForm(values, { losAngelesTime = false } = {}) {
   const errors = {}
   const origin = values.origin.trim()

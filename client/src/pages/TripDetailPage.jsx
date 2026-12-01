@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react'
 import { Link, useLocation, useParams } from 'react-router-dom'
 import { seatRequestState } from '../utils/seatRequestState.js'
+import { canManage } from '../utils/myTrips.js'
+import CancelTripButton from '../components/CancelTripButton.jsx'
 
 const departureFormat = new Intl.DateTimeFormat('en-US', {
   timeZone: 'America/Los_Angeles',
@@ -137,7 +139,7 @@ function TripDetailPage() {
     : String(trip.seats_available)
   return (
     <section className="detail-card">
-      <h1>{state?.posted ? 'Trip posted' : 'Trip details'}</h1>
+       <h1>{state?.posted ? 'Trip posted' : state?.edited ? 'Trip updated' : 'Trip details'}</h1>
 
       <p className="trip-route">
         {trip.origin} &rarr; {trip.destination}
@@ -188,31 +190,23 @@ function TripDetailPage() {
         </div>
       </dl>
 
-      {/*
-        The code being pushed now for User Story 4 only decides which buttons appear. 
-        Their behavior will come later:
-        Edit and Cancel belong to User Story 7 (My trips dashboard), and
-        Request a Seat / Withdraw is User Story 5 (SeatRequestButton below).
-      */}
+           {/* us7: edit opens the edit page, cancel asks to confirm first.
+          both only show while the trip is still upcoming and not cancelled */}
       <div className="trip-actions">
         {isDriver ? (
-          <>
-            <button
-              type="button"
-              className="primary-button"
-              disabled={isCancelled}
-            >
-              Edit
-            </button>
-
-            <button
-              type="button"
-              className="danger-button"
-              disabled={isCancelled}
-            >
-              Cancel
-            </button>
-          </>
+          canManage(trip) && (
+            <>
+              <Link className="primary-button" to={`/trips/${trip.id}/edit`}>
+                Edit
+              </Link>
+              <CancelTripButton
+                tripId={trip.id}
+                onCancelled={(updated) =>
+                  setResult((current) => ({ ...current, trip: updated }))
+                }
+              />
+            </>
+          )
         ) : (
           <SeatRequestButton
             state={seatRequestState({ trip, viewer, myRequest })}

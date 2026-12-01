@@ -12,6 +12,7 @@ const {
   withdrawSeatRequest,
 } = require("./seatRequests");
 const { createNotificationStore } = require("./notifications");
+const { countAcceptedRiders, capacityError, manageTripError } = require("./tripManagement");
 
 function getCurrentUser(req) {
   // User Story 1 will supply req.user through its authentication middleware.
@@ -157,7 +158,85 @@ function createApp({
     }
     return res.json(trip);
   });
+  // ---- User Story 7: My trips dashboard ----
 
+  // the only fields a driver is allowed to edit. id, driver, status and open seats
+  // are left out on purpose so the request body can't overwrite them
+  const EDITABLE_FIELDS = ["origin", "destination", "departure_time", "seats_total", "price", "notes"];
+  app.patch("/api/trips/:id", (req, res) => {
+    const user = signedInUser(currentUser, req);
+    if (!user) return res.status(401).json({ error: "Sign in to edit a trip." });
+    const id = parseId(req.params.id);
+    if (!id) return res.status(400).json({ error: "Invalid trip id" });
+    const trip = trips.find((item) => item.id === id);
+    if (!trip) return res.status(404).json({ error: "Trip not found" });
+
+    const blocked = manageTripError(trip, user.id);
+    if (blocked) return res.status(blocked.status).json({ error: blocked.error });
+
+    const body = req.body;
+    if (!body || typeof body !== "object" || Array.isArray(body)) {
+      return res.status(400).json({ error: "Send the changes as a JSON object." });
+    }
+    // start from the current trip, apply only the allowed changes, then validate the
+    // whole thing w/ the same rules as posting (us2) so an edit can't make a bad trip
+    const merged = {};
+    for (const field of EDITABLE_FIELDS) {
+      merged[field] = field in body ? body[field] : trip[field];
+    }
+    const { errors, trip: fields } = validateTrip(merged);
+    if (Object.keys(errors).length > 0) return res.status(400).json({ errors });
+
+    const acceptedRiders = countAcceptedRiders(seatRequests, trip.id);
+    const seatsError = capacityError(fields.seats_total, acceptedRiders);
+    if (seatsError) return res.status(400).json({ errors: { seats_total: seatsError } });
+
+    Object.assign(trip, fields, { seats_available: fields.seats_total - acceptedRiders });
+    return res.json(trip);
+  });
+    // cancel instead of delete so the trip, its requests and its notifications stay around
+  // (riders still need to see what happened, and us11 ratings need past trips)
+  app.post("/api/trips/:id/cancel", (req, res) => {
+    const user = signedInUser(currentUser, req);
+    if (!user) return res.status(401).json({ error: "Sign in to cancel a trip." });
+    const id = parseId(req.params.id);
+    if (!id) return res.status(400).json({ error: "Invalid trip id" });
+    const trip = trips.find((item) => item.id === id);
+    if (!trip) return res.status(404).json({ error: "Trip not found" });
+
+    const blocked = manageTripError(trip, user.id);
+    if (blocked) return res.status(blocked.status).json({ error: blocked.error });
+
+    trip.status = "cancelled";
+    // raghav's us9 helper, tells every pending/accepted rider once
+    notify.tripCancelled(trip, seatRequests);
+    return res.json(trip);
+  });
+
+  // everything the dashboard needs in one call, so the page doesn't have to
+  // fetch each trip's requests separately
+  app.get("/api/me/trips", (req, res) => {
+    const user = signedInUser(currentUser, req);
+    if (!user) return res.status(401).json({ error: "Not signed in." });
+
+    const byDeparture = (a, b) => new Date(a.departure_time) - new Date(b.departure_time) || a.id - b.id;
+
+    const driving = trips
+      .filter((trip) => trip.driver_id === user.id)
+      .sort(byDeparture)
+      .map((trip) => ({
+        ...trip,
+        requests: seatRequests.filter((request) => request.trip_id === trip.id),
+      }));
+
+    const riding = seatRequests
+      .filter((request) => request.rider_id === user.id)
+      .map((request) => ({ request, trip: trips.find((trip) => trip.id === request.trip_id) }))
+      .filter((item) => item.trip)
+      .sort((a, b) => byDeparture(a.trip, b.trip));
+
+    return res.json({ driving, riding });
+  });
   // ---- User Story 5: Request a seat ----
 
   // The signed-in user's request on this trip, or null. Drives the button state.
@@ -221,7 +300,6 @@ function createApp({
   });
 
   // ---- User Story 9: Request notifications ----
-
   app.get("/api/notifications", (req, res) => {
     const user = signedInUser(currentUser, req);
     if (!user) return res.status(401).json({ error: "Not signed in." });

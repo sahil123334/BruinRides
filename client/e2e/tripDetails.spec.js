@@ -16,7 +16,7 @@ test('a rider sees the full trip details and a Request a Seat button', async ({ 
   await expect(facts.getByText('Room for one big suitcase each. Leaving on time!')).toBeVisible()
 
   await expect(page.getByRole('button', { name: 'Request a Seat' })).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Edit' })).toHaveCount(0)
+  await expect(page.getByRole('link', { name: 'Edit', exact: true })).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Cancel' })).toHaveCount(0)
 })
 
@@ -34,7 +34,7 @@ test('the driver sees Edit and Cancel instead of Request a Seat on their own tri
   await expect(page.locator('.trip-facts').getByText('Demo Driver (you)')).toBeVisible()
   await expect(page.getByText('No notes from the driver.')).toBeVisible()
 
-  await expect(page.getByRole('button', { name: 'Edit' })).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Edit', exact: true })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Cancel' })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Request a Seat' })).toHaveCount(0)
 })
@@ -51,7 +51,7 @@ test('a signed-out visitor still sees the details and Request a Seat', async ({ 
 
   await expect(page.locator('.trip-facts').getByText('Sahil Reddy')).toBeVisible()
   await expect(page.getByRole('button', { name: 'Request a Seat' })).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Edit' })).toHaveCount(0)
+  await expect(page.getByRole('link', { name: 'Edit', exact: true })).toHaveCount(0)
 })
 
 test('a full trip disables Request a Seat', async ({ page }) => {
