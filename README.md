@@ -351,6 +351,20 @@ Sahil Reddy, Jaivin Phabiani, Shreyam Battacharya, Akhil Byju, Raghav Arul
 Seat requests live in `app.locals.seatRequests` (in memory) with fields
 `id, trip_id, rider_id, rider_name, status, created_at`.
 
+### User Story 6: Accept or decline seat requests
+
+- Drivers can accept or decline pending requests from **My trips**. Accepting
+  reserves one available seat; the server rejects decisions for full trips,
+  non-pending requests, cancelled trips, or trips that have departed.
+- Riders see updated request status in **My trips** and on an open trip detail
+  page; those views refresh every two seconds while visible.
+- Each decision creates a notification for the rider.
+
+| Endpoint | Behavior |
+| -------- | -------- |
+| `POST /api/seat-requests/:id/accept` | Driver accepts a pending request. 200, 400, 401, 403, 404, or 409. |
+| `POST /api/seat-requests/:id/decline` | Driver declines a pending request. 200, 400, 401, 403, 404, or 409. |
+
 ### User Story 9: Request notifications
 
 - The navbar shows **Notifications** with an unread badge (refreshes every 10s
