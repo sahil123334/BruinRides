@@ -71,3 +71,20 @@ test("US-1: a second student who logs in gets a different id", async (t) => {
   assert.equal(joe.user.id, 1);
   assert.equal(josie.user.id, 2);
 });
+
+test("US-1: the same student logging in twice keeps the same id", async (t) => {
+  const joe = { sub: "google-joe", email: "joe@g.ucla.edu", email_verified: true, hd: "g.ucla.edu", name: "Joe Bruin", picture: null };
+  const url = await startServer(t, { verifyIdToken: async () => joe });
+  const login = () =>
+    fetch(`${url}/api/auth/google`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ credential: "joe-token" }),
+    }).then((response) => response.json());
+
+  const first = await login();
+  const second = await login();
+
+  assert.equal(first.user.id, 1);
+  assert.equal(second.user.id, 1);
+});
