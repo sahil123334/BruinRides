@@ -126,3 +126,21 @@ test("US-1: an account with an empty email is rejected as not a valid UCLA email
   assert.equal(response.status, 403);
   assert.deepEqual(await response.json(), { error: "not a valid UCLA email" });
 });
+
+test("US-1: an unverified @g.ucla.edu email is rejected as not a valid UCLA email", async (t) => {
+  const url = await startServer(t, {
+    verifyIdToken: async () => ({
+      sub: "google-unverified",
+      email: "joe@g.ucla.edu",
+      email_verified: false,
+      hd: "g.ucla.edu",
+      name: "Joe Bruin",
+      picture: null,
+    }),
+  });
+
+  const response = await login(url, { credential: "unverified-token" });
+
+  assert.equal(response.status, 403);
+  assert.deepEqual(await response.json(), { error: "not a valid UCLA email" });
+});
