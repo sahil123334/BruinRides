@@ -3,11 +3,11 @@ import { Link } from 'react-router-dom'
 import CancelTripButton from '../components/CancelTripButton.jsx'
 import { canManage, countByStatus, drivingStatus, ridingStatus } from '../utils/myTrips.js'
 
-// us7 - one page for trips you're driving and seats you've requested
+// us6/us7 - manage driven trips and track seat requests from one page
 const departureFormat = new Intl.DateTimeFormat('en-US', {
   timeZone: 'America/Los_Angeles', dateStyle: 'medium', timeStyle: 'short',
 })
-function DrivingTrip({ trip, onCancelled }) {
+function DrivingTrip({ trip, onCancelled, onDecision, decidingId }) {
   const pending = trip.requests.filter((request) => request.status === 'pending')
   const accepted = countByStatus(trip.requests, 'accepted')
 
@@ -21,8 +21,32 @@ function DrivingTrip({ trip, onCancelled }) {
       {pending.length > 0 ? (
         <div>
           <p>{pending.length} pending {pending.length === 1 ? 'request' : 'requests'}:</p>
-          <ul className="request-list">
-            {pending.map((request) => <li key={request.id}>{request.rider_name}</li>)}
+          <ul className="request-list pending-request-list">
+            {pending.map((request) => (
+              <li key={request.id}>
+                <span>{request.rider_name}</span>
+                {canManage(trip) && (
+                  <span className="request-actions">
+                    <button
+                      className="primary-button"
+                      type="button"
+                      disabled={decidingId !== null || trip.seats_available <= 0}
+                      onClick={() => onDecision(request.id, 'accept')}
+                    >
+                      {decidingId === request.id ? 'Saving...' : 'Accept'}
+                    </button>
+                    <button
+                      className="danger-button"
+                      type="button"
+                      disabled={decidingId !== null}
+                      onClick={() => onDecision(request.id, 'decline')}
+                    >
+                      {decidingId === request.id ? 'Saving...' : 'Decline'}
+                    </button>
+                  </span>
+                )}
+              </li>
+            ))}
           </ul>
         </div>
       ) : (
@@ -51,6 +75,8 @@ function RidingTrip({ request, trip }) {
 function DashboardPage() {
   const [attempt, setAttempt] = useState(0)
   const [state, setState] = useState({ data: null, error: '' })
+  const [decidingId, setDecidingId] = useState(null)
+  const [actionError, setActionError] = useState('')
 
   useEffect(() => {
     const controller = new AbortController()
@@ -66,6 +92,40 @@ function DashboardPage() {
       })
     return () => controller.abort()
   }, [attempt])
+
+  async function handleDecision(requestId, decision) {
+    setDecidingId(requestId)
+    setActionError('')
+    try {
+      const response = await fetch(`/api/seat-requests/${requestId}/${decision}`, { method: 'POST' })
+      const body = await response.json().catch(() => ({}))
+      if (!response.ok) {
+        setActionError(body.error || 'Could not update this request. Please try again.')
+        return
+      }
+
+      setState((current) => ({
+        ...current,
+        data: {
+          ...current.data,
+          driving: current.data.driving.map((trip) => trip.id === body.trip.id
+            ? {
+                ...trip,
+                ...body.trip,
+                requests: trip.requests.map((request) => request.id === body.request.id
+                  ? body.request
+                  : request),
+              }
+            : trip),
+        },
+      }))
+      window.dispatchEvent(new Event('notifications-changed'))
+    } catch {
+      setActionError('Could not reach the server. Please try again.')
+    } finally {
+      setDecidingId(null)
+    }
+  }
 
   // swap the cancelled trip in place so the page updates w/o refetching
   function handleCancelled(updated) {
@@ -98,6 +158,7 @@ function DashboardPage() {
   return (
     <section className="trip-page">
       <h1>My trips</h1>
+      {actionError && <p className="form-error" role="alert">{actionError}</p>}
 
       <section aria-labelledby="driving-title">
         <h2 id="driving-title">Driving</h2>
@@ -105,7 +166,15 @@ function DashboardPage() {
           <p>You aren't driving any trips yet. <Link to="/trips/new">Post a trip</Link></p>
         ) : (
           <ul className="trip-list" aria-label="Trips you're driving">
-            {driving.map((trip) => <DrivingTrip key={trip.id} trip={trip} onCancelled={handleCancelled} />)}
+            {driving.map((trip) => (
+              <DrivingTrip
+                key={trip.id}
+                trip={trip}
+                onCancelled={handleCancelled}
+                onDecision={handleDecision}
+                decidingId={decidingId}
+              />
+            ))}
           </ul>
         )}
       </section>
