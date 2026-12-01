@@ -383,6 +383,38 @@ function createApp({
     return res.status(204).end();
   });
 
+  // ---- User Story 6: Accept or decline a seat request ----
+  app.post("/api/seat-requests/:id/:decision", (req, res) => {
+    const user = signedInUser(currentUser, req);
+    if (!user) return res.status(401).json({ error: "Sign in to manage seat requests." });
+
+    const id = parseId(req.params.id);
+    if (!id) return res.status(400).json({ error: "Invalid seat request id" });
+    if (!["accept", "decline"].includes(req.params.decision)) {
+      return res.status(400).json({ error: "Choose accept or decline." });
+    }
+
+    const request = seatRequests.find((item) => item.id === id);
+    if (!request) return res.status(404).json({ error: "Seat request not found" });
+
+    const trip = trips.find((item) => item.id === request.trip_id);
+    if (!trip) return res.status(404).json({ error: "Trip not found" });
+
+    const blocked = manageTripError(trip, user.id);
+    if (blocked) return res.status(blocked.status).json({ error: blocked.error });
+    if (request.status !== "pending") {
+      return res.status(409).json({ error: "Only pending requests can be accepted or declined." });
+    }
+    if (req.params.decision === "accept" && trip.seats_available <= 0) {
+      return res.status(409).json({ error: "This trip is full." });
+    }
+
+    request.status = req.params.decision === "accept" ? "accepted" : "declined";
+    if (request.status === "accepted") trip.seats_available -= 1;
+    notify.seatRequestStatusChanged(trip, request);
+    return res.json({ trip, request });
+  });
+
   // ---- User Story 9: Request notifications ----
   app.get("/api/notifications", (req, res) => {
     const user = signedInUser(currentUser, req);
