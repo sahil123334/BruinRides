@@ -175,3 +175,72 @@ test("US-1: a credential Google says is invalid is rejected with 401", async (t)
   assert.equal(response.status, 401);
   assert.deepEqual(await response.json(), { error: "Invalid Google credential" });
 });
+
+// --- Sessions ---
+
+const JOE = {
+  sub: "google-joe",
+  email: "joe@g.ucla.edu",
+  email_verified: true,
+  hd: "g.ucla.edu",
+  name: "Joe Bruin",
+  picture: null,
+};
+
+function sessionCookie(response) {
+  return response.headers.get("set-cookie").split(";")[0];
+}
+
+test("US-1: logging in sets an httpOnly session cookie", async (t) => {
+  const url = await startServer(t, { verifyIdToken: async () => JOE });
+
+  const response = await login(url, { credential: "joe-token" });
+
+  const setCookie = response.headers.get("set-cookie");
+  assert.match(setCookie, /^bruinrides_session=[^;]+;/);
+  assert.match(setCookie, /HttpOnly/);
+  assert.match(setCookie, /SameSite=Lax/);
+  assert.match(setCookie, /Path=\//);
+});
+
+test("US-1: GET /api/auth/me returns the logged-in user from the session cookie", async (t) => {
+  const url = await startServer(t, { verifyIdToken: async () => JOE });
+  const cookie = sessionCookie(await login(url, { credential: "joe-token" }));
+
+  const response = await fetch(`${url}/api/auth/me`, { headers: { Cookie: cookie } });
+
+  assert.equal(response.status, 200);
+  assert.deepEqual(await response.json(), {
+    user: { id: 1, email: "joe@g.ucla.edu", name: "Joe Bruin", picture: null },
+  });
+});
+
+test("US-1: GET /api/auth/me without a session cookie returns 401", async (t) => {
+  const url = await startServer(t);
+
+  const response = await fetch(`${url}/api/auth/me`);
+
+  assert.equal(response.status, 401);
+  assert.deepEqual(await response.json(), { error: "Please sign in first" });
+});
+
+test("US-1: GET /api/auth/me with a tampered session cookie returns 401", async (t) => {
+  const url = await startServer(t);
+
+  const response = await fetch(`${url}/api/auth/me`, {
+    headers: { Cookie: "bruinrides_session=not-a-real-token" },
+  });
+
+  assert.equal(response.status, 401);
+  assert.deepEqual(await response.json(), { error: "Please sign in first" });
+});
+
+test("US-1: logging out clears the session cookie", async (t) => {
+  const url = await startServer(t, { verifyIdToken: async () => JOE });
+  const cookie = sessionCookie(await login(url, { credential: "joe-token" }));
+
+  const response = await fetch(`${url}/api/auth/logout`, { method: "POST", headers: { Cookie: cookie } });
+
+  assert.equal(response.status, 204);
+  assert.match(response.headers.get("set-cookie"), /^bruinrides_session=;.*Expires=Thu, 01 Jan 1970/);
+});
