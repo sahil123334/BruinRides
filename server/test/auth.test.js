@@ -51,3 +51,23 @@ test("US-1: a verified @g.ucla.edu account logs in and gets its user info back",
     user: { id: 1, email: "joe@g.ucla.edu", name: "Joe Bruin", picture: "https://example.com/joe.png" },
   });
 });
+
+test("US-1: a second student who logs in gets a different id", async (t) => {
+  const accounts = {
+    "joe-token": { sub: "google-joe", email: "joe@g.ucla.edu", email_verified: true, hd: "g.ucla.edu", name: "Joe Bruin", picture: null },
+    "josie-token": { sub: "google-josie", email: "josie@g.ucla.edu", email_verified: true, hd: "g.ucla.edu", name: "Josie Bruin", picture: null },
+  };
+  const url = await startServer(t, { verifyIdToken: async (credential) => accounts[credential] });
+  const login = (credential) =>
+    fetch(`${url}/api/auth/google`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ credential }),
+    }).then((response) => response.json());
+
+  const joe = await login("joe-token");
+  const josie = await login("josie-token");
+
+  assert.equal(joe.user.id, 1);
+  assert.equal(josie.user.id, 2);
+});
