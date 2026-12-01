@@ -33,7 +33,8 @@ Built for CS 35L at UCLA, Fall 2026.
 ## Getting Started
 
 The project currently uses temporary in-memory trip and ride-request data.
-PostgreSQL and actual UCLA login are planned but are not integrated yet.
+PostgreSQL is planned but not integrated yet. Login uses UCLA Google accounts
+(see [Login setup](#user-story-1-log-in-with-a-ucla-google-account)).
 
 ```bash
 git clone https://github.com/sahil123334/BruinRides.git
@@ -56,10 +57,51 @@ instead of the single-line `DEMO_AUTH=1 npm run dev` command.
 Open the local URL Vite prints (usually http://localhost:5173/trips).
 The frontend proxies `/api` requests to Express on port 3001.
 
-`DEMO_AUTH=1` enables a **fake local driver** so you can test posting a trip
-before User Story 1 is merged. Do not enable this flag in a deployed app.
-Without it, posting trips or ride requests returns HTTP 401 until real
-authentication is wired.
+`DEMO_AUTH=1` enables a **fake local driver** so you can test without a Google
+account. The header shows it as "Demo Driver (demo)". A real Google login always
+takes priority over it. Do not enable this flag in a deployed app.
+
+### User Story 1: Log in with a UCLA Google account
+
+Students sign in with **Sign in with Google**. Only verified `@g.ucla.edu`
+accounts from UCLA's Google Workspace are allowed. Any other account sees
+"not a valid UCLA email". Guests can still browse trips. Posting a trip,
+requesting a ride, editing a trip, My trips and Notifications ask guests to sign in.
+
+**Setup**
+
+1. `cp server/.env.example server/.env` and `cp client/.env.example client/.env`
+2. Put the team's Google OAuth Client ID in both files (ask Jaivin; the client
+   secret is not needed).
+3. Generate a `JWT_SECRET` for `server/.env`:
+   `node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"`
+4. Open the app at **http://localhost:5173**, not `127.0.0.1`, which Google
+   won't accept. While the Google app is in testing mode, your UCLA email must
+   be on the project's test-user list.
+
+Without `GOOGLE_CLIENT_ID` and `JWT_SECRET`, the server still starts but login is off.
+
+**How it works**
+
+- The browser gets an ID token from Google and sends it to `POST /api/auth/google`.
+  The server verifies it with Google, then checks `email_verified`, the
+  `@g.ucla.edu` domain, and the Workspace domain (`hd`).
+- The server then sets its own 7-day session token in an httpOnly, SameSite=Lax
+  cookie (Secure in production). `GET /api/auth/me` returns the current user and
+  `POST /api/auth/logout` clears the cookie.
+- Every other route gets the logged-in student from that cookie, so `/api/me`,
+  posting trips, seat requests and notifications use the real user.
+
+**Assumptions**
+
+- Only `@g.ucla.edu` is allowed. `@ucla.edu` addresses aren't Google accounts,
+  so Google sign-in can't verify them.
+- Users are kept in memory, keyed by their Google account id (`sub`), which never
+  changes, unlike email. They disappear when the server restarts, until the
+  PostgreSQL `users` table exists.
+
+**Tests:** `server/test/auth.test.js` (Google verification is stubbed) and
+`client/e2e/login.spec.js` (Google's sign-in script is replaced with a fake).
 
 ### User Story 2: Post a trip
 
@@ -328,7 +370,7 @@ Seat requests live in `app.locals.seatRequests` (in memory) with fields
 | `POST /api/notifications/:id/read` | Marks one read (404 if not yours). |
 | `POST /api/notifications/read-all` | Marks all read. 204. |
 
-### Demo: testing as two users (until User Story 1 lands)
+### Demo: testing as two users
 
 With `DEMO_AUTH=1`, the dev build shows a **Demo user** dropdown in the navbar.
 Post a trip as Demo Driver, switch to Demo User 201 to request a seat, then
