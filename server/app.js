@@ -66,8 +66,19 @@ function createApp({
     if (!credential) {
       return res.status(400).json({ error: "Missing Google credential" });
     }
-    const payload = await auth.verifyIdToken(credential);
-    if (!payload.email_verified || !payload.email.endsWith("@g.ucla.edu")) {
+    let payload;
+    try {
+      payload = await auth.verifyIdToken(credential);
+    } catch {
+      return res.status(401).json({ error: "Invalid Google credential" });
+    }
+    // `hd` is only set for Google Workspace accounts, so a personal account or
+    // another organization can't pass by having a @g.ucla.edu-looking email.
+    if (
+      !payload.email_verified ||
+      !payload.email.endsWith("@g.ucla.edu") ||
+      payload.hd !== "g.ucla.edu"
+    ) {
       return res.status(403).json({ error: "not a valid UCLA email" });
     }
     let user = usersByGoogleId.get(payload.sub);
