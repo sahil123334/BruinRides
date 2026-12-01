@@ -9,6 +9,7 @@ import EditTripPage from './pages/EditTripPage.jsx'
 import NotificationBell from './components/NotificationBell.jsx'
 import DemoUserSwitcher from './components/DemoUserSwitcher.jsx'
 import AccountMenu from './auth/AccountMenu.jsx'
+import RequireLogin from './auth/RequireLogin.jsx'
 import { useAuth } from './auth/AuthContext.jsx'
 import './App.css'
 
@@ -38,12 +39,47 @@ function App() {
         <Routes>
           <Route path="/" element={<Navigate to="/trips" replace />} />
           <Route path="/trips" element={<BrowseTripsPage />} />
-          <Route path="/trips/new" element={<CreateTripPage />} />
-          <Route path="/ride-requests/new" element={<CreateRideRequestPage />} />
+          <Route
+            path="/trips/new"
+            element={
+              <RequireLogin action="post a trip">
+                <CreateTripPage />
+              </RequireLogin>
+            }
+          />
+          <Route
+            path="/ride-requests/new"
+            element={
+              <RequireLogin action="request a ride">
+                <CreateRideRequestPage />
+              </RequireLogin>
+            }
+          />
           <Route path="/trips/:id" element={<TripDetailPage />} />
-          <Route path="/trips/:id/edit" element={<EditTripPage />} />
-          <Route path="/dashboard" element={<DashboardPage />} />
-          <Route path="/notifications" element={<NotificationsPage />} />
+          <Route
+            path="/trips/:id/edit"
+            element={
+              <RequireLogin action="edit your trip">
+                <EditTripPage />
+              </RequireLogin>
+            }
+          />
+          <Route
+            path="/dashboard"
+            element={
+              <RequireLogin action="see your trips">
+                <DashboardPage />
+              </RequireLogin>
+            }
+          />
+          <Route
+            path="/notifications"
+            element={
+              <RequireLogin action="see your notifications">
+                <NotificationsPage />
+              </RequireLogin>
+            }
+          />
           <Route path="*" element={<p>Page not found. <Link to="/trips/new">Post a trip</Link></p>} />
         </Routes>
       </main>
