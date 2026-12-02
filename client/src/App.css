@@ -191,7 +191,7 @@
 .primary-button:disabled { opacity: 0.65; }
 .detail-card { max-width: 600px; margin: 0 auto; }
 .detail-card h1 { margin-bottom: 8px; }
-.trip-detail-page, .my-trips-page { max-width: 800px; }
+.trip-detail-page, .my-trips-page, .notifications-page { max-width: 800px; }
 .trip-detail-back {
   display: inline-flex;
   align-items: center;
@@ -248,17 +248,24 @@
   border-radius: 999px; background: var(--danger); color: #fff;
   font-size: 0.75rem; font-weight: 700; text-align: center;
 }
-.notifications-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.notification-list { list-style: none; margin: 16px 0 0; padding: 0; }
-.notification { border-bottom: 1px solid var(--border); }
-.notification button {
-  display: flex; flex-direction: column; gap: 4px; width: 100%; padding: 12px 8px;
-  border: 0; background: none; text-align: left; font: inherit; cursor: pointer;
+.notifications-header { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; }
+.notifications-count { margin: 0; }
+.notification-list {
+  list-style: none; margin: 16px 0 0; padding: 0; overflow: hidden;
+  border: 1px solid var(--border); border-radius: var(--radius); background: #fff;
 }
+.notification + .notification { border-top: 1px solid var(--border); }
+.notification button {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 8px 16px; width: 100%; padding: 12px 16px;
+  border: 0; border-left: 3px solid transparent; background: none; text-align: left; font: inherit; cursor: pointer;
+}
+.notification button:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
 .notification button:hover { background: var(--hover-bg); }
+.notification-content { display: grid; gap: 4px; flex: 1 1 240px; min-width: 0; overflow-wrap: anywhere; }
 .notification.unread .notification-message { font-weight: 700; }
-.notification.unread button { border-left: 3px solid var(--link); }
+.notification.unread button { border-left-color: var(--link); }
 .notification-time { color: var(--muted); font-size: 0.85rem; }
+.notification-action { text-decoration: underline; }
 .demo-switcher { font-size: 0.85rem; color: var(--muted); }
 
 /* us7 - my trips dashboard, edit and cancel */

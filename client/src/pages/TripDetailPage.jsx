@@ -172,12 +172,17 @@ function TripDetailPage() {
     }
   }
 
+  const resultsSearch = state?.resultsSearch
+  const backTo = state?.fromNotifications ? '/notifications' : { pathname: '/trips', search: resultsSearch }
+  const backLabel = state?.fromNotifications ? 'Back to notifications'
+    : typeof resultsSearch === 'string' ? 'Back to results' : 'Browse trips'
+
   if (error) {
     return (
       <div className="detail-card">
         <p role="alert">{error}</p>
-        <Link className="secondary-link" to="/trips">
-          Browse trips
+        <Link className="secondary-link" to={backTo}>
+          {backLabel}
         </Link>
       </div>
     )
@@ -198,15 +203,14 @@ function TripDetailPage() {
     : String(trip.seats_available)
   const confirmation = state?.posted ? 'Trip posted' : state?.edited ? 'Trip updated' : null
   const route = `${trip.origin} → ${trip.destination}`
-  const resultsSearch = state?.resultsSearch
   const canManageTrip = isDriver && canManage(trip)
 
   return (
     <section className="detail-card trip-detail-page">
       <div className="trip-detail-summary">
-        <Link className="trip-detail-back" to={{ pathname: '/trips', search: resultsSearch }}>
+        <Link className="trip-detail-back" to={backTo}>
           <span aria-hidden="true">←</span>
-          {typeof resultsSearch === 'string' ? 'Back to results' : 'Browse trips'}
+          {backLabel}
         </Link>
 
         {confirmation ? (
