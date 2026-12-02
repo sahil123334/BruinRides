@@ -6,6 +6,7 @@ import CreateRideRequestPage from './pages/CreateRideRequestPage.jsx'
 import NotificationsPage from './pages/NotificationsPage.jsx'
 import DashboardPage from './pages/DashboardPage.jsx'
 import EditTripPage from './pages/EditTripPage.jsx'
+import TripChatPage from './pages/TripChatPage.jsx'
 import NotificationBell from './components/NotificationBell.jsx'
 import DemoUserSwitcher from './components/DemoUserSwitcher.jsx'
 import AccountMenu from './auth/AccountMenu.jsx'
@@ -56,6 +57,14 @@ function App() {
             }
           />
           <Route path="/trips/:id" element={<TripDetailPage />} />
+          <Route
+            path="/trips/:id/chat"
+            element={
+              <RequireLogin action="open a trip chat">
+                <TripChatPage />
+              </RequireLogin>
+            }
+          />
           <Route
             path="/trips/:id/edit"
             element={
