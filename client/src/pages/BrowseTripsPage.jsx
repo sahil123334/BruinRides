@@ -5,7 +5,7 @@ const departureFormat = new Intl.DateTimeFormat('en-US', {
   timeZone: 'America/Los_Angeles', dateStyle: 'medium', timeStyle: 'short',
 })
 
-function SearchResults({ query, requestsView, onRetry }) {
+function SearchResults({ query, requestsView, onRetry, clearFilters }) {
   const [result, setResult] = useState({ items: null, error: '' })
   const endpoint = requestsView ? '/api/ride-requests' : '/api/trips'
   const noun = requestsView ? 'ride request' : 'trip'
@@ -37,16 +37,25 @@ function SearchResults({ query, requestsView, onRetry }) {
     return () => controller.abort()
   }, [query, endpoint, failureMessage])
 
+  function resultsHeader(message, role = 'status') {
+    return (
+      <div className="browse-results-header">
+        <p role={role}>{message}</p>
+        {clearFilters}
+      </div>
+    )
+  }
+
   if (result.error) return (
     <div>
-      <p role="alert">{result.error}</p>
+      {resultsHeader(result.error, 'alert')}
       <button type="button" className="primary-button" onClick={onRetry}>Try again</button>
     </div>
   )
-  if (!result.items) return <p role="status">Loading {noun}s...</p>
+  if (!result.items) return resultsHeader(`Loading ${noun}s...`)
   if (result.items.length === 0) return (
     <>
-      <p role="status">No {noun}s found. Try different search filters.</p>
+      {resultsHeader(`No ${noun}s found. Try different search filters.`)}
       <p className="muted">
         {requestsView
           ? <>Driving somewhere? <Link className="secondary-link" to="/trips/new">Post a trip</Link></>
@@ -57,7 +66,7 @@ function SearchResults({ query, requestsView, onRetry }) {
 
   return (
     <>
-      <p role="status">{result.items.length} {noun}{result.items.length === 1 ? '' : 's'} found</p>
+      {resultsHeader(`${result.items.length} ${noun}${result.items.length === 1 ? '' : 's'} found`)}
       <ul className="trip-list" aria-label={requestsView ? 'Ride requests' : 'Available trips'}>
         {result.items.map((item) => (
           <li key={item.id} className="trip-summary">
@@ -89,10 +98,13 @@ function BrowseTripsPage() {
   const { state } = useLocation()
   const [searchParams, setSearchParams] = useSearchParams()
   const [attempt, setAttempt] = useState(0)
+  const [advancedDisclosure, setAdvancedDisclosure] = useState(null)
   const query = searchParams.toString()
+  const formKey = `form:${query}:${attempt}`
   const requestsView = searchParams.get('view') === 'requests'
   const hasAdvancedFilters = Boolean(searchParams.get('max_price') || searchParams.get('min_seats') ||
     (searchParams.get('sort') && searchParams.get('sort') !== 'departure'))
+  const advancedOpen = advancedDisclosure?.formKey === formKey ? advancedDisclosure.open : hasAdvancedFilters
   const resultParams = new URLSearchParams(searchParams)
   resultParams.delete('view')
   if (requestsView) {
@@ -131,7 +143,7 @@ function BrowseTripsPage() {
   }
 
   return (
-    <section aria-labelledby="browse-title">
+    <section className="browse-page" aria-labelledby="browse-title">
       <h1 id="browse-title">Find a ride</h1>
       {requestsView && state?.rideRequestPosted && <p role="status">Ride request posted.</p>}
       <div className="browse-tabs" role="tablist" aria-label="Browse rides" onKeyDown={handleTabKey}>
@@ -148,27 +160,33 @@ function BrowseTripsPage() {
         <p className="page-intro">{requestsView
           ? 'Find riders looking for a ride. Dates and departure windows are in Los Angeles time. Search by the date the window starts.'
           : 'Browse upcoming trips with open seats. Dates and times are in Los Angeles time.'}</p>
-        <form key={`form:${query}:${attempt}`} className="search-form" onSubmit={handleSearch}>
-          <div className="field-row">
-            <div className="field">
-              <label htmlFor="destination">Destination</label>
-              <input id="destination" name="destination" maxLength={120} placeholder="e.g. LAX"
-                defaultValue={searchParams.get('destination') || ''} />
-            </div>
-            <div className="field">
-              <label htmlFor="date">Departure date</label>
-              <input id="date" name="date" type="date" defaultValue={searchParams.get('date') || ''} />
-            </div>
-          </div>
-          <div className="search-actions">
-            <button className="primary-button" type="submit">{requestsView ? 'Search requests' : 'Search trips'}</button>
-            <Link className="secondary-link" to={requestsView ? '/trips?view=requests' : '/trips'} onClick={() => setAttempt((previous) => previous + 1)}>Clear filters</Link>
-          </div>
-          {!requestsView && <details open={hasAdvancedFilters} onInvalidCapture={(event) => {
-            event.currentTarget.open = true
-          }}>
-            <summary>Advanced filters</summary>
+        <form key={formKey} className="search-form" onSubmit={handleSearch}>
+          <div className="browse-search-controls">
             <div className="field-row">
+              <div className="field">
+                <label htmlFor="destination">Destination</label>
+                <input id="destination" name="destination" maxLength={120} placeholder="e.g. LAX"
+                  defaultValue={searchParams.get('destination') || ''} />
+              </div>
+              <div className="field">
+                <label htmlFor="date">Departure date</label>
+                <input id="date" name="date" type="date" defaultValue={searchParams.get('date') || ''} />
+              </div>
+            </div>
+            <div className="search-actions">
+              <button className="primary-button" type="submit">{requestsView ? 'Search requests' : 'Search trips'}</button>
+              {!requestsView && <button className="secondary-button" type="button" aria-expanded={advancedOpen}
+                aria-controls="browse-advanced-filters"
+                onClick={() => setAdvancedDisclosure({ formKey, open: !advancedOpen })}>
+                Advanced filters
+              </button>}
+            </div>
+          </div>
+          {!requestsView && <div id="browse-advanced-filters" hidden={!advancedOpen} onInvalidCapture={(event) => {
+            event.currentTarget.hidden = false
+            setAdvancedDisclosure({ formKey, open: true })
+          }}>
+            <div className="browse-advanced-fields">
               <div className="field">
                 <label htmlFor="max_price">Maximum price per seat ($)</label>
                 <input id="max_price" name="max_price" type="number" min="0" max="100" step="0.01"
@@ -183,8 +201,6 @@ function BrowseTripsPage() {
                   ))}
                 </select>
               </div>
-            </div>
-            <div className="field-row">
               <div className="field">
                 <label htmlFor="sort">Sort by</label>
                 <select id="sort" name="sort" defaultValue={searchParams.get('sort') || 'departure'}>
@@ -194,11 +210,13 @@ function BrowseTripsPage() {
                 </select>
               </div>
             </div>
-          </details>}
+          </div>}
         </form>
         {requestsView && <p><Link className="secondary-link" to="/ride-requests/new">Post a ride request</Link></p>}
         <SearchResults key={`results:${requestsView}:${query}:${attempt}`} query={resultParams.toString()}
-          requestsView={requestsView} onRetry={() => setAttempt((previous) => previous + 1)} />
+          requestsView={requestsView} onRetry={() => setAttempt((previous) => previous + 1)}
+          clearFilters={<Link className="secondary-link" to={requestsView ? '/trips?view=requests' : '/trips'}
+            onClick={() => setAttempt((previous) => previous + 1)}>Clear filters</Link>} />
       </div>
     </section>
   )

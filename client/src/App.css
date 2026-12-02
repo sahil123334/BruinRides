@@ -85,6 +85,18 @@
 
 .browse-tabs button:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .search-actions { display: flex; align-items: center; gap: 20px; flex-wrap: wrap; }
+.browse-search-controls { display: flex; align-items: flex-end; flex-wrap: wrap; gap: 12px 16px; }
+.browse-search-controls > .field-row { flex: 1 1 360px; min-width: 0; }
+.browse-search-controls .field, .browse-advanced-fields .field { margin-bottom: 0; }
+.browse-search-controls .search-actions { gap: 12px; }
+.browse-advanced-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+  gap: 12px 16px;
+  margin-top: 16px;
+}
+.browse-results-header { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 8px 16px; }
+.browse-results-header p { margin: 0; }
 .trip-list { padding: 0; list-style: none; }
 .trip-summary {
   background: #fff;
@@ -115,6 +127,8 @@
   margin: 0 auto;
   padding: 40px 24px 60px;
 }
+
+.page-container:has(> .browse-page) { max-width: 1200px; }
 
 .page-container h1 {
   font-size: 28px;
