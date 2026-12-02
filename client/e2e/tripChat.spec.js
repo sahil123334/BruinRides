@@ -104,6 +104,9 @@ test('the driver and accepted rider see messages within two seconds with sender 
     await expect(riderMessage).toBeVisible({ timeout: 1900 })
     await expect(riderMessage).toContainText('Demo User 201')
     await expect(riderMessage.locator('time')).toHaveAttribute('datetime')
+    const ownMessage = page.getByRole('listitem').filter({ hasText: 'Meet at the UCLA sign.' })
+    await expect(ownMessage.getByText('You', { exact: true })).toBeVisible()
+    expect((await ownMessage.boundingBox()).x).toBeGreaterThan((await riderMessage.boundingBox()).x)
 
     await riderPage.reload()
     await expect(riderPage.getByText('Meet at the UCLA sign.')).toBeVisible()

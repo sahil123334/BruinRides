@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
+import { useAuth } from '../auth/AuthContext.jsx'
 
 const messageTimeFormat = new Intl.DateTimeFormat('en-US', {
   timeZone: 'America/Los_Angeles',
@@ -7,7 +8,7 @@ const messageTimeFormat = new Intl.DateTimeFormat('en-US', {
   timeStyle: 'short',
 })
 
-function ChatMessages({ messages }) {
+function ChatMessages({ messages, viewerId }) {
   const list = useRef(null)
   const shouldFollow = useRef(true)
   const [showJump, setShowJump] = useState(false)
@@ -34,20 +35,23 @@ function ChatMessages({ messages }) {
     <>
       <ol ref={list} className="chat-messages" aria-label="Chat messages" aria-live="polite"
         tabIndex={0} onScroll={handleScroll}>
-        {messages.map((item) => (
-          <li className="chat-message" key={item.id}>
-            <div className="chat-message-heading">
-              <strong>{item.sender_name}</strong>
-              <time dateTime={item.created_at}>
-                {messageTimeFormat.format(new Date(item.created_at))} PT
-              </time>
-            </div>
-            <p>{item.message}</p>
-          </li>
-        ))}
+        {messages.map((item) => {
+          const ownMessage = viewerId != null && item.sender_id === viewerId
+          return (
+            <li className={ownMessage ? 'chat-message chat-message-own' : 'chat-message'} key={item.id}>
+              <div className="chat-message-heading">
+                <strong>{ownMessage ? 'You' : item.sender_name}</strong>
+                <time dateTime={item.created_at}>
+                  {messageTimeFormat.format(new Date(item.created_at))} PT
+                </time>
+              </div>
+              <p>{item.message}</p>
+            </li>
+          )
+        })}
       </ol>
       {showJump && (
-        <button className="secondary-button" type="button" onClick={jumpToLatest}>
+        <button className="secondary-button chat-jump" type="button" onClick={jumpToLatest}>
           Jump to latest
         </button>
       )}
@@ -57,6 +61,7 @@ function ChatMessages({ messages }) {
 
 function TripChatPage() {
   const { id } = useParams()
+  const { user } = useAuth()
   const [state, setState] = useState({ id: null, messages: null, error: '' })
   const [draft, setDraft] = useState('')
   const [sending, setSending] = useState(false)
@@ -157,7 +162,7 @@ function TripChatPage() {
           {state.messages.length === 0 ? (
             <p className="muted" role="status">No messages yet.</p>
           ) : (
-            <ChatMessages key={id} messages={state.messages} />
+            <ChatMessages key={id} messages={state.messages} viewerId={user?.id} />
           )}
 
           <form className="chat-form" onSubmit={handleSubmit}>
