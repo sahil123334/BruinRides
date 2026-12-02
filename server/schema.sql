@@ -25,3 +25,13 @@ CREATE TABLE IF NOT EXISTS trips (
   notes TEXT NOT NULL DEFAULT '',
   status TEXT
 );
+
+-- Riders looking for a ride (no trip yet). rider_id is not a foreign key, same as trips.
+CREATE TABLE IF NOT EXISTS ride_requests (
+  id SERIAL PRIMARY KEY,
+  rider_id INTEGER NOT NULL,
+  destination TEXT NOT NULL,
+  earliest_departure TIMESTAMPTZ NOT NULL,
+  latest_departure TIMESTAMPTZ NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
