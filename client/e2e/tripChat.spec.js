@@ -1,0 +1,88 @@
+import { test, expect } from '@playwright/test'
+
+async function actAs(page, userId) {
+  await page.goto('/trips')
+  await page.evaluate((id) => {
+    if (id) localStorage.setItem('demoUserId', id)
+    else localStorage.removeItem('demoUserId')
+  }, userId)
+}
+
+async function postTrip(page, destination) {
+  await actAs(page, null)
+  await page.goto('/trips/new')
+  await page.getByLabel('Starting point').fill('UCLA')
+  await page.getByLabel('Destination').fill(destination)
+  await page.getByLabel('Departure date and time').fill('2099-07-01T10:00')
+  await page.getByLabel('Open seats').fill('3')
+  await page.getByLabel('Price per seat').fill('12')
+  await page.getByRole('button', { name: 'Post trip', exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'Trip posted' })).toBeVisible()
+  return page.url().match(/\/trips\/(\d+)/)[1]
+}
+
+async function requestAndAcceptSeat(driverPage, riderPage, tripId) {
+  await actAs(riderPage, '201')
+  await riderPage.goto(`/trips/${tripId}`)
+  await riderPage.getByRole('button', { name: 'Request a Seat' }).click()
+  await expect(riderPage.getByRole('button', { name: 'Withdraw request' })).toBeVisible()
+
+  await actAs(driverPage, null)
+  await driverPage.goto('/dashboard')
+  const myTrip = driverPage.getByRole('list', { name: "Trips you're driving" })
+    .getByRole('listitem', { name: new RegExp(`Chat Test Airport`) })
+  await myTrip.getByRole('button', { name: 'Accept' }).click()
+  await expect(myTrip).toContainText('1 accepted')
+}
+
+test('the driver and accepted rider see messages within two seconds with sender and time', async ({ page, browser }) => {
+  const riderContext = await browser.newContext({
+    baseURL: 'http://127.0.0.1:5174',
+    timezoneId: 'America/Los_Angeles',
+  })
+  const riderPage = await riderContext.newPage()
+
+  try {
+    const tripId = await postTrip(page, 'Chat Test Airport')
+    await requestAndAcceptSeat(page, riderPage, tripId)
+
+    await page.getByRole('link', { name: 'Open trip chat' }).click()
+    await expect(page).toHaveURL(new RegExp(`/trips/${tripId}/chat$`))
+    await expect(page.getByRole('heading', { name: 'Trip chat' })).toBeVisible()
+
+    await riderPage.goto(`/trips/${tripId}/chat`)
+    await expect(riderPage.getByRole('heading', { name: 'Trip chat' })).toBeVisible()
+
+    await page.getByRole('textbox', { name: 'Message' }).fill('Meet at the UCLA sign.')
+    await page.getByRole('button', { name: 'Send' }).click()
+    const driverMessage = riderPage.getByRole('list', { name: 'Chat messages' })
+      .getByRole('listitem').filter({ hasText: 'Meet at the UCLA sign.' })
+    await expect(driverMessage).toBeVisible({ timeout: 1900 })
+    await expect(driverMessage).toContainText('Demo Driver')
+    await expect(driverMessage.locator('time')).toHaveAttribute('datetime')
+
+    await riderPage.getByRole('textbox', { name: 'Message' }).fill('I will be there in two minutes.')
+    await riderPage.getByRole('button', { name: 'Send' }).click()
+    const riderMessage = page.getByRole('list', { name: 'Chat messages' })
+      .getByRole('listitem').filter({ hasText: 'I will be there in two minutes.' })
+    await expect(riderMessage).toBeVisible({ timeout: 1900 })
+    await expect(riderMessage).toContainText('Demo User 201')
+    await expect(riderMessage.locator('time')).toHaveAttribute('datetime')
+
+    await riderPage.reload()
+    await expect(riderPage.getByText('Meet at the UCLA sign.')).toBeVisible()
+    await expect(riderPage.getByText('I will be there in two minutes.')).toBeVisible()
+  } finally {
+    await riderContext.close()
+  }
+})
+
+test('a rider who has not been accepted cannot open the trip chat', async ({ page }) => {
+  const tripId = await postTrip(page, 'Private Chat Airport')
+
+  await actAs(page, '202')
+  await page.goto(`/trips/${tripId}/chat`)
+  await expect(page.getByRole('alert')).toHaveText(
+    'Only the driver and accepted riders can access this trip\'s chat.',
+  )
+})

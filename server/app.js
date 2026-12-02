@@ -15,6 +15,12 @@ const {
 } = require("./seatRequests");
 const { createNotificationStore } = require("./notifications");
 const { countAcceptedRiders, capacityError, manageTripError } = require("./tripManagement");
+const {
+  canAccessTripChat,
+  validateChatMessage,
+  listTripChatMessages,
+  createTripChatMessage,
+} = require("./tripChat");
 
 function getCurrentUser(req) {
   // Set from the session cookie by the User Story 1 middleware in createApp.
@@ -48,6 +54,7 @@ function createApp({
   rideRequests = [],
   seatRequests = [],
   notifications = [],
+  chatMessages = [],
   currentUser = getCurrentUser,
   auth,
   users,
@@ -56,6 +63,7 @@ function createApp({
   const notify = createNotificationStore(notifications);
   // Shared with other stories' routes (US6 accept/decline, US7 cancel).
   app.locals.seatRequests = seatRequests;
+  app.locals.chatMessages = chatMessages;
   app.locals.notify = notify;
   app.use(cors());
   app.use(express.json({ limit: "16kb" }));
@@ -410,6 +418,43 @@ function createApp({
     if (request.status === "accepted") trip.seats_available -= 1;
     notify.seatRequestStatusChanged(trip, request);
     return res.json({ trip, request });
+  });
+
+  // ---- User Story 8: Trip group chat ----
+  app.get("/api/trips/:id/chat/messages", (req, res) => {
+    const user = signedInUser(currentUser, req);
+    if (!user) return res.status(401).json({ error: "Sign in to open this trip's chat." });
+
+    const id = parseId(req.params.id);
+    if (!id) return res.status(400).json({ error: "Invalid trip id" });
+    const trip = trips.find((item) => item.id === id);
+    if (!trip) return res.status(404).json({ error: "Trip not found" });
+    if (!canAccessTripChat(trip, seatRequests, user)) {
+      return res.status(403).json({ error: "Only the driver and accepted riders can access this trip's chat." });
+    }
+
+    return res.json({ messages: listTripChatMessages(chatMessages, id) });
+  });
+
+  app.post("/api/trips/:id/chat/messages", (req, res) => {
+    const user = signedInUser(currentUser, req);
+    if (!user) return res.status(401).json({ error: "Sign in to send a chat message." });
+
+    const id = parseId(req.params.id);
+    if (!id) return res.status(400).json({ error: "Invalid trip id" });
+    const trip = trips.find((item) => item.id === id);
+    if (!trip) return res.status(404).json({ error: "Trip not found" });
+    if (!canAccessTripChat(trip, seatRequests, user)) {
+      return res.status(403).json({ error: "Only the driver and accepted riders can access this trip's chat." });
+    }
+
+    const { error, message } = validateChatMessage(req.body);
+    if (error) return res.status(400).json({ error });
+
+    const savedMessage = createTripChatMessage(chatMessages, trip, user, message);
+    return res.location(`/api/trips/${id}/chat/messages/${savedMessage.id}`)
+      .status(201)
+      .json(savedMessage);
   });
 
   // ---- User Story 9: Request notifications ----
