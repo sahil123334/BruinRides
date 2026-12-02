@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react'
-import { Link, useLocation, useSearchParams } from 'react-router-dom'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { Link, useLocation, useNavigationType, useSearchParams } from 'react-router-dom'
 
 const departureFormat = new Intl.DateTimeFormat('en-US', {
   timeZone: 'America/Los_Angeles', dateStyle: 'medium', timeStyle: 'short',
@@ -95,12 +95,16 @@ function SearchResults({ query, requestsView, onRetry, clearFilters }) {
 }
 
 function BrowseTripsPage() {
-  const { state } = useLocation()
+  const { key: locationKey, state } = useLocation()
+  const navigationType = useNavigationType()
   const [searchParams, setSearchParams] = useSearchParams()
   const [attempt, setAttempt] = useState(0)
   const [advancedDisclosure, setAdvancedDisclosure] = useState(null)
+  const priceTimer = useRef(null)
+  const latestParams = useRef(searchParams)
   const query = searchParams.toString()
-  const formKey = `form:${query}:${attempt}`
+  const formKey = navigationType === 'REPLACE' && state?.browseFormKey
+    ? state.browseFormKey : `form:${locationKey}:${attempt}`
   const requestsView = searchParams.get('view') === 'requests'
   const hasAdvancedFilters = Boolean(searchParams.get('max_price') || searchParams.get('min_seats') ||
     (searchParams.get('sort') && searchParams.get('sort') !== 'departure'))
@@ -109,6 +113,29 @@ function BrowseTripsPage() {
   resultParams.delete('view')
   if (requestsView) {
     for (const field of ['max_price', 'min_seats', 'sort']) resultParams.delete(field)
+  }
+
+  useLayoutEffect(() => {
+    latestParams.current = searchParams
+  }, [searchParams])
+
+  useLayoutEffect(() => () => clearTimeout(priceTimer.current), [formKey])
+
+  function applyAdvancedFilter(name, value) {
+    const params = new URLSearchParams(latestParams.current)
+    if (value && !(name === 'sort' && value === 'departure')) params.set(name, value)
+    else params.delete(name)
+    if (params.toString() === latestParams.current.toString()) return
+    latestParams.current = params
+    setSearchParams(params, { replace: true, state: { browseFormKey: formKey } })
+  }
+
+  function handlePriceChange(event) {
+    clearTimeout(priceTimer.current)
+    const { validity, value } = event.currentTarget
+    if (validity.valid && (value === '' || /^\d+(\.\d{1,2})?$/.test(value))) {
+      priceTimer.current = setTimeout(() => applyAdvancedFilter('max_price', value), 400)
+    }
   }
 
   function switchView(nextRequestsView) {
@@ -190,11 +217,12 @@ function BrowseTripsPage() {
               <div className="field">
                 <label htmlFor="max_price">Maximum price per seat ($)</label>
                 <input id="max_price" name="max_price" type="number" min="0" max="100" step="0.01"
-                  placeholder="Any price" defaultValue={searchParams.get('max_price') || ''} />
+                  placeholder="Any price" defaultValue={searchParams.get('max_price') || ''} onChange={handlePriceChange} />
               </div>
               <div className="field">
                 <label htmlFor="min_seats">Minimum available seats</label>
-                <select id="min_seats" name="min_seats" defaultValue={searchParams.get('min_seats') || ''}>
+                <select id="min_seats" name="min_seats" defaultValue={searchParams.get('min_seats') || ''}
+                  onChange={(event) => applyAdvancedFilter('min_seats', event.target.value)}>
                   <option value="">Any open seats</option>
                   {[1, 2, 3, 4, 5, 6, 7].map((seats) => (
                     <option key={seats} value={seats}>{seats} {seats === 1 ? 'seat' : 'seats'}</option>
@@ -203,7 +231,8 @@ function BrowseTripsPage() {
               </div>
               <div className="field">
                 <label htmlFor="sort">Sort by</label>
-                <select id="sort" name="sort" defaultValue={searchParams.get('sort') || 'departure'}>
+                <select id="sort" name="sort" defaultValue={searchParams.get('sort') || 'departure'}
+                  onChange={(event) => applyAdvancedFilter('sort', event.target.value)}>
                   <option value="departure">Earliest departure</option>
                   <option value="price_asc">Lowest price</option>
                   <option value="price_desc">Highest price</option>
