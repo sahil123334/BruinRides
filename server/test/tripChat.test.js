@@ -117,6 +117,46 @@ test("chat messages are saved with sender details and returned in history", asyn
   assert.deepEqual((await history.json()).messages, [message]);
 });
 
+test("chat history is chronological and only includes messages for that trip", async (t) => {
+  const trips = [makeTrip(), makeTrip({ id: 8 })];
+  const chatMessages = [
+    {
+      id: 2,
+      trip_id: 7,
+      sender_id: ACCEPTED_RIDER.id,
+      sender_name: ACCEPTED_RIDER.name,
+      message: "The later message",
+      created_at: "2099-01-02T00:00:00.000Z",
+    },
+    {
+      id: 3,
+      trip_id: 8,
+      sender_id: DRIVER.id,
+      sender_name: DRIVER.name,
+      message: "A different trip",
+      created_at: "2099-01-01T00:00:00.000Z",
+    },
+    {
+      id: 1,
+      trip_id: 7,
+      sender_id: DRIVER.id,
+      sender_name: DRIVER.name,
+      message: "The earlier message",
+      created_at: "2099-01-01T00:00:00.000Z",
+    },
+  ];
+  const { call } = await startServer(t, { trips, chatMessages });
+
+  const response = await call("GET", "/api/trips/7/chat/messages", DRIVER);
+
+  assert.equal(response.status, 200);
+  const { messages } = await response.json();
+  assert.deepEqual(messages.map((item) => item.message), [
+    "The earlier message",
+    "The later message",
+  ]);
+});
+
 test("chat rejects missing, blank, non-text, and overly long messages", async (t) => {
   const { call, chatMessages } = await startServer(t);
 
