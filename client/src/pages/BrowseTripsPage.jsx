@@ -74,6 +74,8 @@ function SearchResults({ query, requestsView, onRetry }) {
                 <p className="trip-meta"><time dateTime={item.departure_time}>{departureFormat.format(new Date(item.departure_time))} PT</time>
                   {' · '}{item.seats_available} {item.seats_available === 1 ? 'seat' : 'seats'} available · ${Number(item.price).toFixed(2)} per seat</p>
                 <p className="muted">Driver: {item.driver_name}</p>
+                <p><Link className="secondary-link" to={`/trips/${item.id}`}
+                  aria-label={`View trip from ${item.origin} to ${item.destination}`}>View trip</Link></p>
               </>
             )}
           </li>
@@ -144,7 +146,6 @@ function BrowseTripsPage() {
         <p className="page-intro">{requestsView
           ? 'Find riders looking for a ride. Dates and departure windows are in Los Angeles time. Search by the date the window starts.'
           : 'Browse upcoming trips with open seats. Dates and times are in Los Angeles time.'}</p>
-        {requestsView && <p><Link className="secondary-link" to="/ride-requests/new">Post a ride request</Link></p>}
         <form key={`form:${query}:${attempt}`} className="search-form" onSubmit={handleSearch}>
           <div className="field-row">
             <div className="field">
@@ -157,7 +158,12 @@ function BrowseTripsPage() {
               <input id="date" name="date" type="date" defaultValue={searchParams.get('date') || ''} />
             </div>
           </div>
-          {!requestsView && <>
+          <div className="search-actions">
+            <button className="primary-button" type="submit">{requestsView ? 'Search requests' : 'Search trips'}</button>
+            <Link className="secondary-link" to={requestsView ? '/trips?view=requests' : '/trips'} onClick={() => setAttempt((previous) => previous + 1)}>Clear filters</Link>
+          </div>
+          {!requestsView && <div role="group" aria-labelledby="advanced-filters-title">
+            <h2 id="advanced-filters-title">Advanced filters</h2>
             <div className="field-row">
               <div className="field">
                 <label htmlFor="max_price">Maximum price per seat ($)</label>
@@ -184,12 +190,9 @@ function BrowseTripsPage() {
                 </select>
               </div>
             </div>
-          </>}
-          <div className="search-actions">
-            <button className="primary-button" type="submit">{requestsView ? 'Search requests' : 'Search trips'}</button>
-            <Link className="secondary-link" to={requestsView ? '/trips?view=requests' : '/trips'} onClick={() => setAttempt((previous) => previous + 1)}>Clear filters</Link>
-          </div>
+          </div>}
         </form>
+        {requestsView && <p><Link className="secondary-link" to="/ride-requests/new">Post a ride request</Link></p>}
         <SearchResults key={`results:${requestsView}:${query}:${attempt}`} query={resultParams.toString()}
           requestsView={requestsView} onRetry={() => setAttempt((previous) => previous + 1)} />
       </div>
