@@ -1,22 +1,39 @@
 .site-header {
-  padding: 16px 24px;
+  padding: 18px 32px;
   display: flex;
   justify-content: space-between;
   align-items: center;
-  border-bottom: 1px solid #ddd;
+  background: #fff;
+  border-bottom: 1px solid #000000;
 }
 
 .brand {
   color: #1d3b5b;
-  font-size: 20px;
-  font-weight: 700;
+  font-size: 21px;
+  font-weight: 650;
+  letter-spacing: -0.6px;
   text-decoration: none;
 }
 
-.brand span { color: #c28b16; }
-.site-header nav a { color: #1d3b5b; text-decoration: none; }
-.site-header nav a:hover { text-decoration: underline; }
-.site-header nav { display: flex; gap: 16px; }
+.brand span {
+  color: #1d3b5b;
+}
+
+.site-header nav {
+  display: flex;
+  gap: 24px;
+  align-items: center;
+}
+
+.site-header nav a {
+  color: #4a5158;
+  font-size: 14px;
+  text-decoration: none;
+}
+
+.site-header nav a:hover {
+  color: #1d3b5b;
+}
 
 .search-form { margin-bottom: 28px; }
 .browse-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin: 24px 0; }
