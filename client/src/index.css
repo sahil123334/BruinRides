@@ -1,8 +1,25 @@
 :root {
+  /* Shared colors: use these instead of new hex codes. */
+  --text: #25282b;
+  --muted: #555;
+  --bg: #fdfdfa;
+  --border: #dce0e3;
+  --border-strong: #cdd2d6;
+  --brand: #1d3b5b;
+  --primary: #35566b;
+  --primary-hover: #294657;
+  --link: #245d8d;
+  --focus: #3975a8;
+  --hover-bg: #f4f7fa;
+  --danger: #a32121;
+  --danger-bg: #fbeaea;
+  --danger-border: #e3b4b4;
+  --radius: 5px;
+
   font-family: -apple-system, BlinkMacSystemFont,
     "Segoe UI", Helvetica, Arial, sans-serif;
-  color: #25282b;
-  background: #fdfdfa;
+  color: var(--text);
+  background: var(--bg);
   font-size: 15px;
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;

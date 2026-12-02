@@ -1,4 +1,4 @@
-import { BrowserRouter, Link, Navigate, Route, Routes } from 'react-router-dom'
+import { BrowserRouter, Link, Navigate, NavLink, Route, Routes } from 'react-router-dom'
 import CreateTripPage from './pages/CreateTripPage.jsx'
 import TripDetailPage from './pages/TripDetailPage.jsx'
 import BrowseTripsPage from './pages/BrowseTripsPage.jsx'
@@ -12,6 +12,8 @@ import DemoUserSwitcher from './components/DemoUserSwitcher.jsx'
 import AccountMenu from './auth/AccountMenu.jsx'
 import RequireLogin from './auth/RequireLogin.jsx'
 import { useAuth } from './auth/AuthContext.jsx'
+import bearGif from './assets/bear-driving.gif'
+import bearStill from './assets/bear-driving-still.png'
 import './App.css'
 
 function App() {
@@ -20,12 +22,18 @@ function App() {
   return (
     <BrowserRouter>
       <header className="site-header">
-        <Link className="brand" to="/trips">Bruin<span>Rides</span></Link>
+        <Link className="brand" to="/trips">
+          <picture>
+            <source srcSet={bearStill} media="(prefers-reduced-motion: reduce)" />
+            <img className="header-bear" src={bearGif} alt="" width="48" height="34" />
+          </picture>
+          Bruin<span>Rides</span>
+        </Link>
         <nav aria-label="Main navigation">
-          <Link to="/trips">Find a ride</Link>
-          <Link to="/trips/new">Post a trip</Link>
-          <Link to="/ride-requests/new">Request a ride</Link>
-          <Link to="/dashboard">My trips</Link>
+          <NavLink to="/trips" end>Find a ride</NavLink>
+          <NavLink to="/trips/new">Post a trip</NavLink>
+          <NavLink to="/ride-requests/new">Request a ride</NavLink>
+          <NavLink to="/dashboard">My trips</NavLink>
           <NotificationBell />
           {import.meta.env.DEV && <DemoUserSwitcher />}
           <AccountMenu />
@@ -89,7 +97,7 @@ function App() {
               </RequireLogin>
             }
           />
-          <Route path="*" element={<p>Page not found. <Link to="/trips/new">Post a trip</Link></p>} />
+          <Route path="*" element={<p>Page not found. <Link className="secondary-link" to="/trips">Find a ride</Link></p>} />
         </Routes>
       </main>
     </BrowserRouter>

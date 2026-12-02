@@ -44,7 +44,16 @@ function SearchResults({ query, requestsView, onRetry }) {
     </div>
   )
   if (!result.items) return <p role="status">Loading {noun}s...</p>
-  if (result.items.length === 0) return <p role="status">No {noun}s found. Try different search filters.</p>
+  if (result.items.length === 0) return (
+    <>
+      <p role="status">No {noun}s found. Try different search filters.</p>
+      <p className="muted">
+        {requestsView
+          ? <>Driving somewhere? <Link className="secondary-link" to="/trips/new">Post a trip</Link></>
+          : <>Nobody driving there yet? <Link className="secondary-link" to="/ride-requests/new">Post a ride request</Link> and drivers can offer you a seat.</>}
+      </p>
+    </>
+  )
 
   return (
     <>
@@ -62,9 +71,9 @@ function SearchResults({ query, requestsView, onRetry }) {
             ) : (
               <>
                 <h2><Link to={`/trips/${item.id}`}>{item.origin} &rarr; {item.destination}</Link></h2>
-                <p><time dateTime={item.departure_time}>{departureFormat.format(new Date(item.departure_time))}</time> (Los Angeles)</p>
-                <p>{item.seats_available} {item.seats_available === 1 ? 'seat' : 'seats'} available · ${Number(item.price).toFixed(2)} per seat</p>
-                <p>Driver: {item.driver_name}</p>
+                <p className="trip-meta"><time dateTime={item.departure_time}>{departureFormat.format(new Date(item.departure_time))}</time>
+                  {' · '}{item.seats_available} {item.seats_available === 1 ? 'seat' : 'seats'} available · ${Number(item.price).toFixed(2)} per seat</p>
+                <p className="muted">Driver: {item.driver_name}</p>
               </>
             )}
           </li>
