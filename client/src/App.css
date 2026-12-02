@@ -5,6 +5,8 @@
   align-items: center;
   background: #fff;
   border-bottom: 1px solid var(--border);
+  /* Hides the bear while it drives in from off screen, without a scrollbar. */
+  overflow-x: clip;
 }
 
 .brand {
@@ -17,6 +19,18 @@
 
 .brand span {
   color: var(--brand);
+}
+
+.brand { display: inline-flex; align-items: center; gap: 8px; }
+.header-bear { display: block; width: auto; height: 34px; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .header-bear { animation: bear-drive-in 1.4s ease-out both; }
+}
+
+@keyframes bear-drive-in {
+  from { transform: translateX(-100vw); }
+  to { transform: none; }
 }
 
 .site-header nav {

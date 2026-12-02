@@ -12,6 +12,8 @@ import DemoUserSwitcher from './components/DemoUserSwitcher.jsx'
 import AccountMenu from './auth/AccountMenu.jsx'
 import RequireLogin from './auth/RequireLogin.jsx'
 import { useAuth } from './auth/AuthContext.jsx'
+import bearGif from './assets/bear-driving.gif'
+import bearStill from './assets/bear-driving-still.png'
 import './App.css'
 
 function App() {
@@ -20,7 +22,13 @@ function App() {
   return (
     <BrowserRouter>
       <header className="site-header">
-        <Link className="brand" to="/trips">Bruin<span>Rides</span></Link>
+        <Link className="brand" to="/trips">
+          <picture>
+            <source srcSet={bearStill} media="(prefers-reduced-motion: reduce)" />
+            <img className="header-bear" src={bearGif} alt="" width="48" height="34" />
+          </picture>
+          Bruin<span>Rides</span>
+        </Link>
         <nav aria-label="Main navigation">
           <NavLink to="/trips" end>Find a ride</NavLink>
           <NavLink to="/trips/new">Post a trip</NavLink>
