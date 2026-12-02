@@ -44,7 +44,16 @@ function SearchResults({ query, requestsView, onRetry }) {
     </div>
   )
   if (!result.items) return <p role="status">Loading {noun}s...</p>
-  if (result.items.length === 0) return <p role="status">No {noun}s found. Try different search filters.</p>
+  if (result.items.length === 0) return (
+    <>
+      <p role="status">No {noun}s found. Try different search filters.</p>
+      <p className="muted">
+        {requestsView
+          ? <>Driving somewhere? <Link className="secondary-link" to="/trips/new">Post a trip</Link></>
+          : <>Nobody driving there yet? <Link className="secondary-link" to="/ride-requests/new">Post a ride request</Link> and drivers can offer you a seat.</>}
+      </p>
+    </>
+  )
 
   return (
     <>

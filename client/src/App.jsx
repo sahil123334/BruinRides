@@ -89,7 +89,7 @@ function App() {
               </RequireLogin>
             }
           />
-          <Route path="*" element={<p>Page not found. <Link to="/trips/new">Post a trip</Link></p>} />
+          <Route path="*" element={<p>Page not found. <Link className="secondary-link" to="/trips">Find a ride</Link></p>} />
         </Routes>
       </main>
     </BrowserRouter>
