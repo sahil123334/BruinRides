@@ -1,5 +1,37 @@
 import { test, expect } from '@playwright/test'
 
+test('long chats open at the latest message and preserve the reader’s scroll position', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  const message = (id) => ({
+    id,
+    sender_name: 'Demo Driver',
+    created_at: '2099-06-02T23:00:00.000Z',
+    message: `Chat message ${id}`,
+  })
+  const messages = Array.from({ length: 24 }, (_, index) => message(index + 1))
+  await page.route('**/api/trips/1/chat/messages', (route) => route.fulfill({ json: { messages } }))
+  await page.goto('/trips/1/chat')
+
+  const list = page.getByRole('list', { name: 'Chat messages' })
+  const distanceFromBottom = () => list.evaluate((element) =>
+    element.scrollHeight - element.scrollTop - element.clientHeight)
+  await expect.poll(distanceFromBottom).toBeLessThan(2)
+  await expect(page.getByRole('button', { name: 'Send' })).toBeInViewport()
+
+  await list.evaluate((element) => { element.scrollTop = 0 })
+  const jump = page.getByRole('button', { name: 'Jump to latest' })
+  await expect(jump).toBeVisible()
+  messages.push(message(25))
+  await expect(list.getByText('Chat message 25', { exact: true })).toBeAttached()
+  expect(await list.evaluate((element) => element.scrollTop)).toBe(0)
+
+  await jump.click()
+  await expect.poll(distanceFromBottom).toBeLessThan(2)
+  messages.push(message(26))
+  await expect(list.getByText('Chat message 26', { exact: true })).toBeAttached()
+  await expect.poll(distanceFromBottom).toBeLessThan(2)
+})
+
 async function actAs(page, userId) {
   await page.goto('/trips')
   await page.evaluate((id) => {
