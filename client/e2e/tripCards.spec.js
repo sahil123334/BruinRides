@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test'
 
 // Trip cards on Find a ride show date, seats and price together on one line.
-// The page intro already says times are Los Angeles time, so cards don't repeat it.
+// Times are marked PT like everywhere else in the app (see tripTimeZone.spec.js).
 
 test('a trip card shows date, seats and price on one line', async ({ page }) => {
   const destination = 'Trip Card Meta Line Airport'
@@ -17,6 +17,6 @@ test('a trip card shows date, seats and price on one line', async ({ page }) => 
   await page.goto(`/trips?destination=${encodeURIComponent(destination)}`)
 
   const card = page.getByRole('listitem').filter({ has: page.getByRole('link', { name: `UCLA → ${destination}` }) })
-  await expect(card.getByText('Jun 2, 2099, 2:00 PM · 2 seats available · $9.50 per seat', { exact: true })).toBeVisible()
+  await expect(card.getByText('Jun 2, 2099, 2:00 PM PT · 2 seats available · $9.50 per seat', { exact: true })).toBeVisible()
   await expect(card).not.toContainText('(Los Angeles)')
 })
