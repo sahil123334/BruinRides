@@ -52,12 +52,15 @@ function DrivingTrip({ trip, onCancelled, onDecision, decidingId }) {
       ) : (
         <p className="muted">No pending requests.</p>
       )}
-      {canManage(trip) && (
-        <div className="trip-actions">
-          <Link className="primary-button" to={`/trips/${trip.id}/edit`}>Edit</Link>
-          <CancelTripButton tripId={trip.id} onCancelled={onCancelled} />
-        </div>
-      )}
+      <div className="trip-actions">
+        <Link className="secondary-button" to={`/trips/${trip.id}/chat`}>Open trip chat</Link>
+        {canManage(trip) && (
+          <>
+            <Link className="primary-button" to={`/trips/${trip.id}/edit`}>Edit</Link>
+            <CancelTripButton tripId={trip.id} onCancelled={onCancelled} />
+          </>
+        )}
+      </div>
     </li>
   )
 }
@@ -68,6 +71,11 @@ function RidingTrip({ request, trip }) {
       <h3><Link to={`/trips/${trip.id}`}>{trip.origin} → {trip.destination}</Link></h3>
       <p>{departureFormat.format(new Date(trip.departure_time))} · Driver: {trip.driver_name}</p>
       <p>Request: <strong>{ridingStatus(request, trip)}</strong></p>
+      {request.status === 'accepted' && (
+        <div className="trip-actions">
+          <Link className="secondary-button" to={`/trips/${trip.id}/chat`}>Open trip chat</Link>
+        </div>
+      )}
     </li>
   )
 }

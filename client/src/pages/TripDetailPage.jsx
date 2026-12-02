@@ -252,6 +252,11 @@ function TripDetailPage() {
            {/* us7: edit opens the edit page, cancel asks to confirm first.
           both only show while the trip is still upcoming and not cancelled */}
       <div className="trip-actions">
+        {(isDriver || myRequest?.status === 'accepted') && (
+          <Link className="secondary-button" to={`/trips/${trip.id}/chat`}>
+            Open trip chat
+          </Link>
+        )}
         {isDriver ? (
           canManage(trip) && (
             <>
