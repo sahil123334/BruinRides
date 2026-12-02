@@ -112,7 +112,7 @@ function TripChatPage() {
                   <div className="chat-message-heading">
                     <strong>{item.sender_name}</strong>
                     <time dateTime={item.created_at}>
-                      {messageTimeFormat.format(new Date(item.created_at))}
+                      {messageTimeFormat.format(new Date(item.created_at))} PT
                     </time>
                   </div>
                   <p>{item.message}</p>

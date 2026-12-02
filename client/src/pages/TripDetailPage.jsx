@@ -227,7 +227,7 @@ function TripDetailPage() {
         <div>
           <dt>Departure</dt>
           <dd>
-            {departureFormat.format(new Date(trip.departure_time))}
+            {departureFormat.format(new Date(trip.departure_time))} PT
           </dd>
         </div>
 
