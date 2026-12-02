@@ -365,6 +365,22 @@ Seat requests live in `app.locals.seatRequests` (in memory) with fields
 | `POST /api/seat-requests/:id/accept` | Driver accepts a pending request. 200, 400, 401, 403, 404, or 409. |
 | `POST /api/seat-requests/:id/decline` | Driver declines a pending request. 200, 400, 401, 403, 404, or 409. |
 
+### User Story 8: Trip group chat
+
+- Drivers and accepted riders can open a trip chat from **My trips** or the trip
+  details page. Other users receive HTTP 403, including riders with pending or
+  declined requests.
+- Messages show the sender name and timestamp. The open chat refreshes every
+  second while visible so new messages show up for other participants.
+- Chat messages are currently kept in `app.locals.chatMessages` in memory,
+  following the rest of the temporary API storage. Database integration should
+  preserve message history across server restarts.
+
+| Endpoint | Behavior |
+| -------- | -------- |
+| `GET /api/trips/:id/chat/messages` | Returns `{ messages }` for the driver or an accepted rider. 200, 400, 401, 403, or 404. |
+| `POST /api/trips/:id/chat/messages` | Saves a trimmed message of up to 1000 characters with sender and timestamp. 201, 400, 401, 403, or 404. |
+
 ### User Story 9: Request notifications
 
 - The navbar shows **Notifications** with an unread badge (refreshes every 10s
