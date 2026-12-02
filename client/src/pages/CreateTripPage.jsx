@@ -38,7 +38,7 @@ function PostTripForm({ rideRequest = null }) {
       initialValues={initialValues}
       submitLabel="Post trip"
       busyLabel="Posting..."
-      losAngelesTime={Boolean(rideRequest)}
+      losAngelesTime
       onSubmit={postTrip}
     >
       {rideRequest && (

@@ -75,7 +75,7 @@ function TripForm({
         <Field name="destination" label="Destination *" error={errors.destination}>
           <input {...inputProps('destination')} placeholder="e.g. LAX Terminal 4" maxLength={121} />
         </Field>
-        <Field name="departure_time" label="Departure date and time *" error={errors.departure_time}>
+        <Field name="departure_time" label="Departure date and time (Pacific Time) *" error={errors.departure_time}>
           <input {...inputProps('departure_time')} type="datetime-local" />
         </Field>
         <div className="field-row">

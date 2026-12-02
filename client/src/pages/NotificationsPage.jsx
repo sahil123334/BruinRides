@@ -78,7 +78,7 @@ function NotificationsPage() {
             <li key={item.id} className={item.read ? 'notification' : 'notification unread'}>
               <button type="button" onClick={() => markRead(item)}>
                 <span className="notification-message">{item.message}</span>
-                <span className="notification-time">{timeFormat.format(new Date(item.created_at))}</span>
+                <span className="notification-time">{timeFormat.format(new Date(item.created_at))} PT</span>
               </button>
             </li>
           ))}
