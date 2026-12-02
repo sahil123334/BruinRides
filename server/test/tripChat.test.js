@@ -167,6 +167,17 @@ test("chat rejects missing, blank, non-text, and overly long messages", async (t
   assert.equal(chatMessages.length, 0);
 });
 
+test("chat accepts a message at the 1000 character limit", async (t) => {
+  const { call, chatMessages } = await startServer(t);
+  const message = "x".repeat(1000);
+
+  const response = await call("POST", "/api/trips/7/chat/messages", DRIVER, { message });
+
+  assert.equal(response.status, 201);
+  assert.equal((await response.json()).message.length, 1000);
+  assert.equal(chatMessages.length, 1);
+});
+
 test("posting to the chat requires a participant and a signed-in user", async (t) => {
   const { call, chatMessages } = await startServer(t, {
     seatRequests: [makeRequest(PENDING_RIDER, "pending")],
