@@ -1,10 +1,22 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
+const { newDb } = require("pg-mem");
 const { createApp } = require("../app");
+const { createSchema } = require("../db");
+const { createUsersStore } = require("../usersStore");
+
+// A fresh in-memory Postgres (pg-mem) users table, so tests never touch Supabase.
+async function freshUsersStore() {
+  const { Pool } = newDb().adapters.createPg();
+  const pool = new Pool();
+  await createSchema(pool);
+  return createUsersStore(pool);
+}
 
 // Google token verification is stubbed: unit tests never call Google.
-async function startServer(t, { verifyIdToken = async () => ({}), trips = [] } = {}) {
-  const app = createApp({ trips, auth: { verifyIdToken, jwtSecret: "test-secret" } });
+async function startServer(t, { verifyIdToken = async () => ({}), trips = [], users } = {}) {
+  users = users || (await freshUsersStore());
+  const app = createApp({ trips, users, auth: { verifyIdToken, jwtSecret: "test-secret" } });
   const server = await new Promise((resolve) => {
     const listener = app.listen(0, "127.0.0.1", () => resolve(listener));
   });
@@ -298,4 +310,31 @@ test("US-1: a posted trip uses the logged-in student as the driver", async (t) =
   const trip = await response.json();
   assert.equal(trip.driver_id, 1);
   assert.equal(trip.driver_name, "Joe Bruin");
+});
+
+// --- Users are saved in the database ---
+
+test("DB: logging in saves the student in the users table", async (t) => {
+  const users = await freshUsersStore();
+  const url = await startServer(t, { users, verifyIdToken: async () => JOE });
+
+  await login(url, { credential: "joe-token" });
+
+  assert.deepEqual(await users.findByGoogleId("google-joe"), {
+    id: 1,
+    email: "joe@g.ucla.edu",
+    name: "Joe Bruin",
+    picture: null,
+  });
+});
+
+test("DB: a student already in the users table logs in as that user", async (t) => {
+  const users = await freshUsersStore();
+  await users.create({ googleId: "google-other", email: "other@g.ucla.edu", name: "Other", picture: null });
+  await users.create({ googleId: "google-joe", email: "joe@g.ucla.edu", name: "Joe Bruin", picture: null });
+  const url = await startServer(t, { users, verifyIdToken: async () => JOE });
+
+  const response = await login(url, { credential: "joe-token" });
+
+  assert.equal((await response.json()).user.id, 2);
 });

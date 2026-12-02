@@ -9,8 +9,10 @@ export default defineConfig({
     trace: 'retain-on-failure',
   },
   projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
+  // DATABASE_URL is blanked so browser tests never write to Supabase; they use
+  // DEMO_AUTH and fake the Google login instead.
   webServer: [
-    { command: 'node index.js', cwd: '../server', port: 3001, env: { DEMO_AUTH: '1', NODE_ENV: 'test' } },
+    { command: 'node index.js', cwd: '../server', port: 3001, env: { DEMO_AUTH: '1', NODE_ENV: 'test', DATABASE_URL: '' } },
     {
       command: 'npm run dev -- --host 127.0.0.1 --port 5174 --strictPort',
       port: 5174,

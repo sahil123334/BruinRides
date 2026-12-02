@@ -50,6 +50,7 @@ function createApp({
   notifications = [],
   currentUser = getCurrentUser,
   auth,
+  users,
 } = {}) {
   const app = express();
   const notify = createNotificationStore(notifications);
@@ -60,9 +61,6 @@ function createApp({
   app.use(express.json({ limit: "16kb" }));
   app.use(cookieParser());
 
-  // Temporary in-memory users (one store per app) until the PostgreSQL users table exists.
-  // Keyed by Google account id ("sub"), which never changes, unlike email.
-  const usersByGoogleId = new Map();
 
   const SESSION_COOKIE = "bruinrides_session";
   const SESSION_DAYS = 7;
@@ -74,13 +72,14 @@ function createApp({
     path: "/",
   };
 
-  function userFromSession(req) {
+  async function userFromSession(req) {
+    let sub;
     try {
-      const { sub } = jwt.verify(req.cookies[SESSION_COOKIE], auth.jwtSecret);
-      return [...usersByGoogleId.values()].find((user) => user.id === sub) || null;
+      ({ sub } = jwt.verify(req.cookies[SESSION_COOKIE], auth.jwtSecret));
     } catch {
       return null; // missing, expired or tampered
     }
+    return users.findById(sub);
   }
 
   app.post("/api/auth/google", async (req, res) => {
@@ -103,22 +102,20 @@ function createApp({
     ) {
       return res.status(403).json({ error: "not a valid UCLA email" });
     }
-    let user = usersByGoogleId.get(payload.sub);
-    if (!user) {
-      user = {
-        id: usersByGoogleId.size + 1,
+    const user =
+      (await users.findByGoogleId(payload.sub)) ||
+      (await users.create({
+        googleId: payload.sub,
         email: payload.email,
         name: payload.name,
         picture: payload.picture,
-      };
-      usersByGoogleId.set(payload.sub, user);
-    }
+      }));
     res.cookie(SESSION_COOKIE, jwt.sign({ sub: user.id }, auth.jwtSecret, { expiresIn: `${SESSION_DAYS}d` }), cookieOptions);
     return res.json({ user });
   });
 
-  app.get("/api/auth/me", (req, res) => {
-    const user = userFromSession(req);
+  app.get("/api/auth/me", async (req, res) => {
+    const user = await userFromSession(req);
     if (!user) {
       return res.status(401).json({ error: "Please sign in first" });
     }
@@ -133,8 +130,8 @@ function createApp({
   // Sets req.user for every route below when the session cookie is valid.
   // Guests pass through; each route decides whether it needs a user.
   if (auth) {
-    app.use((req, res, next) => {
-      const user = userFromSession(req);
+    app.use(async (req, res, next) => {
+      const user = await userFromSession(req);
       if (user) req.user = user;
       next();
     });

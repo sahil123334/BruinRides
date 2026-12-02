@@ -26,14 +26,15 @@ Built for CS 35L at UCLA, Fall 2026.
 |-----------|---------------------------------------|
 | Frontend  | React (Vite), React Router            |
 | Backend   | Node.js, Express (REST API)           |
-| Database  | PostgreSQL                            |
-| Auth      | bcrypt password hashing, JWT sessions |
+| Database  | PostgreSQL (hosted on Supabase, `pg`) |
+| Auth      | Google Sign-In (UCLA), JWT cookie     |
 | Real-time | Socket.IO                             |
 
 ## Getting Started
 
-The project currently uses temporary in-memory trip and ride-request data.
-PostgreSQL is planned but not integrated yet. Login uses UCLA Google accounts
+Users are stored in PostgreSQL (see [Database](#database-supabase-postgres)).
+Trips, ride requests, seat requests and notifications are still temporary
+in-memory data until they move to the database. Login uses UCLA Google accounts
 (see [Login setup](#user-story-1-log-in-with-a-ucla-google-account)).
 
 ```bash
@@ -61,6 +62,36 @@ The frontend proxies `/api` requests to Express on port 3001.
 account. The header shows it as "Demo Driver (demo)". A real Google login always
 takes priority over it. Do not enable this flag in a deployed app.
 
+### Database (Supabase Postgres)
+
+The database is PostgreSQL, hosted on Supabase. The server only uses it as a
+plain Postgres database through the standard `pg` driver: no Supabase SDK,
+no Supabase Auth, no Supabase-only features.
+
+**Setup:** add `DATABASE_URL` to `server/.env`. Ask Jaivin for it privately (it
+contains the database password), or copy it from Supabase > **Connect** >
+**Session pooler**. On startup the server creates any missing tables from
+`server/schema.sql`.
+
+**Where the SQL lives:** only three files touch the database:
+
+- `server/schema.sql`: the `CREATE TABLE` statements (safe to run more than once)
+- `server/db.js`: runs the schema
+- `server/usersStore.js`: the queries for the `users` table
+
+Routes call store functions instead of writing SQL, so switching to a local
+PostgreSQL only means changing `DATABASE_URL` and the `ssl` option in
+`server/index.js`. Switching to another SQL database means changing the driver,
+the query placeholders (`$1`) and `schema.sql`.
+
+**Tests never touch Supabase.** Server tests use `pg-mem`, an in-memory
+Postgres, so every test starts with an empty database. Browser tests blank
+`DATABASE_URL` and use `DEMO_AUTH` instead.
+
+**Tables so far:** `users`. Each remaining in-memory list (trips, ride requests,
+seat requests, notifications) should move to its own table in its own PR,
+with tests first.
+
 ### User Story 1: Log in with a UCLA Google account
 
 Students sign in with **Sign in with Google**. Only verified `@g.ucla.edu`
@@ -79,7 +110,9 @@ requesting a ride, editing a trip, My trips and Notifications ask guests to sign
    won't accept. While the Google app is in testing mode, your UCLA email must
    be on the project's test-user list.
 
-Without `GOOGLE_CLIENT_ID` and `JWT_SECRET`, the server still starts but login is off.
+Login also needs `DATABASE_URL` (see [Database](#database-supabase-postgres)).
+Without `GOOGLE_CLIENT_ID`, `JWT_SECRET` and `DATABASE_URL`, the server still
+starts but login is off.
 
 **How it works**
 
@@ -96,11 +129,11 @@ Without `GOOGLE_CLIENT_ID` and `JWT_SECRET`, the server still starts but login i
 
 - Only `@g.ucla.edu` is allowed. `@ucla.edu` addresses aren't Google accounts,
   so Google sign-in can't verify them.
-- Users are kept in memory, keyed by their Google account id (`sub`), which never
-  changes, unlike email. They disappear when the server restarts, until the
-  PostgreSQL `users` table exists.
+- Users are stored in the `users` table, keyed by their Google account id
+  (`sub`), which never changes, unlike email.
 
-**Tests:** `server/test/auth.test.js` (Google verification is stubbed) and
+**Tests:** `server/test/auth.test.js` (Google verification is stubbed),
+`server/test/usersStore.test.js` (in-memory Postgres) and
 `client/e2e/login.spec.js` (Google's sign-in script is replaced with a fake).
 
 ### User Story 2: Post a trip
