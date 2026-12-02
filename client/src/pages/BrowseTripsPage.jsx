@@ -71,9 +71,9 @@ function SearchResults({ query, requestsView, onRetry }) {
             ) : (
               <>
                 <h2><Link to={`/trips/${item.id}`}>{item.origin} &rarr; {item.destination}</Link></h2>
-                <p><time dateTime={item.departure_time}>{departureFormat.format(new Date(item.departure_time))}</time> (Los Angeles)</p>
-                <p>{item.seats_available} {item.seats_available === 1 ? 'seat' : 'seats'} available · ${Number(item.price).toFixed(2)} per seat</p>
-                <p>Driver: {item.driver_name}</p>
+                <p className="trip-meta"><time dateTime={item.departure_time}>{departureFormat.format(new Date(item.departure_time))}</time>
+                  {' · '}{item.seats_available} {item.seats_available === 1 ? 'seat' : 'seats'} available · ${Number(item.price).toFixed(2)} per seat</p>
+                <p className="muted">Driver: {item.driver_name}</p>
               </>
             )}
           </li>

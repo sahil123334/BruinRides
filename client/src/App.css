@@ -94,6 +94,7 @@
 
 .trip-summary h2 a { color: var(--link); }
 .trip-summary p { margin: 8px 0 0; }
+.trip-summary .trip-meta { color: var(--text); font-weight: 500; }
 
 .page-container {
   max-width: 960px;
