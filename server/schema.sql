@@ -35,3 +35,15 @@ CREATE TABLE IF NOT EXISTS ride_requests (
   latest_departure TIMESTAMPTZ NOT NULL,
   created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+
+-- A rider asking for a seat on a trip. Withdrawing deletes the row.
+-- trip_id isn't a foreign key yet so the seed and test data stay simple.
+CREATE TABLE IF NOT EXISTS seat_requests (
+  id SERIAL PRIMARY KEY,
+  trip_id INTEGER NOT NULL,
+  rider_id INTEGER NOT NULL,
+  rider_name TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'accepted', 'declined')),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  UNIQUE (trip_id, rider_id)
+);
