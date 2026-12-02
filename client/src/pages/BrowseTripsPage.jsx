@@ -91,6 +91,8 @@ function BrowseTripsPage() {
   const [attempt, setAttempt] = useState(0)
   const query = searchParams.toString()
   const requestsView = searchParams.get('view') === 'requests'
+  const hasAdvancedFilters = Boolean(searchParams.get('max_price') || searchParams.get('min_seats') ||
+    (searchParams.get('sort') && searchParams.get('sort') !== 'departure'))
   const resultParams = new URLSearchParams(searchParams)
   resultParams.delete('view')
   if (requestsView) {
@@ -162,8 +164,10 @@ function BrowseTripsPage() {
             <button className="primary-button" type="submit">{requestsView ? 'Search requests' : 'Search trips'}</button>
             <Link className="secondary-link" to={requestsView ? '/trips?view=requests' : '/trips'} onClick={() => setAttempt((previous) => previous + 1)}>Clear filters</Link>
           </div>
-          {!requestsView && <div role="group" aria-labelledby="advanced-filters-title">
-            <h2 id="advanced-filters-title">Advanced filters</h2>
+          {!requestsView && <details open={hasAdvancedFilters} onInvalidCapture={(event) => {
+            event.currentTarget.open = true
+          }}>
+            <summary>Advanced filters</summary>
             <div className="field-row">
               <div className="field">
                 <label htmlFor="max_price">Maximum price per seat ($)</label>
@@ -190,7 +194,7 @@ function BrowseTripsPage() {
                 </select>
               </div>
             </div>
-          </div>}
+          </details>}
         </form>
         {requestsView && <p><Link className="secondary-link" to="/ride-requests/new">Post a ride request</Link></p>}
         <SearchResults key={`results:${requestsView}:${query}:${attempt}`} query={resultParams.toString()}
