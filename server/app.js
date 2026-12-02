@@ -7,20 +7,15 @@ const { validateTrip } = require("./tripValidation");
 const { validateSearch, searchTrips } = require("./tripSearch");
 const { validateRideRequest } = require("./rideRequestValidation");
 const { validateRideRequestSearch, searchRideRequests } = require("./rideRequestSearch");
-const {
-  seatRequestBlockReason,
-  findRequest,
-  createSeatRequest,
-  withdrawSeatRequest,
-} = require("./seatRequests");
-const { createNotificationStore } = require("./notifications");
+const { seatRequestBlockReason } = require("./seatRequests");
+const { createNotifier } = require("./notifications");
 const { countAcceptedRiders, capacityError, manageTripError } = require("./tripManagement");
-const {
-  canAccessTripChat,
-  validateChatMessage,
-  listTripChatMessages,
-  createTripChatMessage,
-} = require("./tripChat");
+const { canAccessTripChat, validateChatMessage } = require("./tripChat");
+const { createMemoryTripsStore } = require("./tripsStore");
+const { createMemoryRideRequestsStore } = require("./rideRequestsStore");
+const { createMemorySeatRequestsStore } = require("./seatRequestsStore");
+const { createMemoryNotificationsStore } = require("./notificationsStore");
+const { createMemoryChatMessagesStore } = require("./chatMessagesStore");
 
 function getCurrentUser(req) {
   // Set from the session cookie by the User Story 1 middleware in createApp.
@@ -55,15 +50,22 @@ function createApp({
   seatRequests = [],
   notifications = [],
   chatMessages = [],
+  stores = {},
   currentUser = getCurrentUser,
   auth,
   users,
 } = {}) {
   const app = express();
-  const notify = createNotificationStore(notifications);
-  // Shared with other stories' routes (US6 accept/decline, US7 cancel).
-  app.locals.seatRequests = seatRequests;
-  app.locals.chatMessages = chatMessages;
+  // Where data is saved. index.js passes Postgres stores; tests pass arrays,
+  // which get wrapped in the in-memory stores (same functions, see *Store.js).
+  const db = {
+    trips: stores.trips || createMemoryTripsStore(trips),
+    rideRequests: stores.rideRequests || createMemoryRideRequestsStore(rideRequests),
+    seatRequests: stores.seatRequests || createMemorySeatRequestsStore(seatRequests),
+    notifications: stores.notifications || createMemoryNotificationsStore(notifications),
+    chatMessages: stores.chatMessages || createMemoryChatMessagesStore(chatMessages),
+  };
+  const notify = createNotifier(db.notifications);
   app.locals.notify = notify;
   app.use(cors());
   app.use(express.json({ limit: "16kb" }));
@@ -156,7 +158,7 @@ function createApp({
     return res.json({ id: user.id, name: user.name || "UCLA Student" });
   });
 
-  app.post("/api/ride-requests", (req, res) => {
+  app.post("/api/ride-requests", async (req, res) => {
     const user = currentUser(req);
     if (!user || !Number.isSafeInteger(user.id) || user.id <= 0) {
       return res.status(401).json({ error: "Sign in to post a ride request." });
@@ -167,41 +169,32 @@ function createApp({
       return res.status(400).json({ errors });
     }
 
-    // Temporary storage, separate from trips, until PostgreSQL is integrated.
-    const nextId = rideRequests.reduce((highest, request) => Math.max(highest, request.id), 0) + 1;
-    const request = {
-      id: nextId,
-      rider_id: user.id,
-      ...fields,
-      created_at: new Date().toISOString(),
-    };
-    rideRequests.push(request);
-
+    const request = await db.rideRequests.create({ rider_id: user.id, ...fields });
     return res.location(`/api/ride-requests/${request.id}`).status(201).json(request);
   });
 
-  app.get("/api/ride-requests", (req, res) => {
+  app.get("/api/ride-requests", async (req, res) => {
     const { errors, filters } = validateRideRequestSearch(req.query);
     if (Object.keys(errors).length > 0) {
       return res.status(400).json({ errors });
     }
-    return res.json(searchRideRequests(rideRequests, filters));
+    return res.json(searchRideRequests(await db.rideRequests.list(), filters));
   });
 
-  app.get("/api/ride-requests/:id", (req, res) => {
+  app.get("/api/ride-requests/:id", async (req, res) => {
     const id = Number(req.params.id);
     if (!Number.isSafeInteger(id) || id <= 0) {
       return res.status(400).json({ error: "Invalid ride request id" });
     }
 
-    const request = rideRequests.find((item) => item.id === id);
+    const request = await db.rideRequests.get(id);
     if (!request) {
       return res.status(404).json({ error: "Ride request not found" });
     }
     return res.json(request);
   });
 
-  app.post("/api/trips", (req, res) => {
+  app.post("/api/trips", async (req, res) => {
     const user = currentUser(req);
     if (!user || !Number.isSafeInteger(user.id) || user.id <= 0) {
       return res.status(401).json({ error: "Sign in to post a trip." });
@@ -212,36 +205,26 @@ function createApp({
       return res.status(400).json({ errors });
     }
 
-    // Temporary storage until the team's PostgreSQL schema is integrated.
-    const nextId = Math.max(0, ...trips.map((trip) => trip.id)) + 1;
-    const trip = {
-      id: nextId,
-      driver_id: user.id,
-      driver_name: user.name || "UCLA Driver",
-      ...fields,
-      seats_available: fields.seats_total,
-    };
-    trips.push(trip);
-
+    const trip = await db.trips.create({ driver_id: user.id, driver_name: user.name || "UCLA Driver", ...fields });
     return res.location(`/api/trips/${trip.id}`).status(201).json(trip);
   });
 
-  app.get("/api/trips", (req, res) => {
+  app.get("/api/trips", async (req, res) => {
     const { errors, filters } = validateSearch(req.query);
     if (Object.keys(errors).length > 0) {
       return res.status(400).json({ errors });
     }
-    return res.json(searchTrips(trips, filters));
+    return res.json(searchTrips(await db.trips.list(), filters));
   });
 
   // Existing User Story 4 endpoint; also serves newly created trips.
-  app.get("/api/trips/:id", (req, res) => {
+  app.get("/api/trips/:id", async (req, res) => {
     const id = Number(req.params.id);
     if (!Number.isSafeInteger(id) || id <= 0) {
       return res.status(400).json({ error: "Invalid trip id" });
     }
 
-    const trip = trips.find((item) => item.id === id);
+    const trip = await db.trips.get(id);
     if (!trip) {
       return res.status(404).json({ error: "Trip not found" });
     }
@@ -252,12 +235,12 @@ function createApp({
   // the only fields a driver is allowed to edit. id, driver, status and open seats
   // are left out on purpose so the request body can't overwrite them
   const EDITABLE_FIELDS = ["origin", "destination", "departure_time", "seats_total", "price", "notes"];
-  app.patch("/api/trips/:id", (req, res) => {
+  app.patch("/api/trips/:id", async (req, res) => {
     const user = signedInUser(currentUser, req);
     if (!user) return res.status(401).json({ error: "Sign in to edit a trip." });
     const id = parseId(req.params.id);
     if (!id) return res.status(400).json({ error: "Invalid trip id" });
-    const trip = trips.find((item) => item.id === id);
+    const trip = await db.trips.get(id);
     if (!trip) return res.status(404).json({ error: "Trip not found" });
 
     const blocked = manageTripError(trip, user.id);
@@ -276,51 +259,50 @@ function createApp({
     const { errors, trip: fields } = validateTrip(merged);
     if (Object.keys(errors).length > 0) return res.status(400).json({ errors });
 
-    const acceptedRiders = countAcceptedRiders(seatRequests, trip.id);
+    const acceptedRiders = countAcceptedRiders(await db.seatRequests.listForTrip(trip.id), trip.id);
     const seatsError = capacityError(fields.seats_total, acceptedRiders);
     if (seatsError) return res.status(400).json({ errors: { seats_total: seatsError } });
 
-    Object.assign(trip, fields, { seats_available: fields.seats_total - acceptedRiders });
-    return res.json(trip);
+    const updated = await db.trips.update(id, { ...fields, seats_available: fields.seats_total - acceptedRiders });
+    return res.json(updated);
   });
     // cancel instead of delete so the trip, its requests and its notifications stay around
   // (riders still need to see what happened, and us11 ratings need past trips)
-  app.post("/api/trips/:id/cancel", (req, res) => {
+  app.post("/api/trips/:id/cancel", async (req, res) => {
     const user = signedInUser(currentUser, req);
     if (!user) return res.status(401).json({ error: "Sign in to cancel a trip." });
     const id = parseId(req.params.id);
     if (!id) return res.status(400).json({ error: "Invalid trip id" });
-    const trip = trips.find((item) => item.id === id);
+    const trip = await db.trips.get(id);
     if (!trip) return res.status(404).json({ error: "Trip not found" });
 
     const blocked = manageTripError(trip, user.id);
     if (blocked) return res.status(blocked.status).json({ error: blocked.error });
 
-    trip.status = "cancelled";
+    const cancelled = await db.trips.cancel(id);
     // raghav's us9 helper, tells every pending/accepted rider once
-    notify.tripCancelled(trip, seatRequests);
-    return res.json(trip);
+    await Promise.all(notify.tripCancelled(cancelled, await db.seatRequests.listForTrip(id)));
+    return res.json(cancelled);
   });
 
   // everything the dashboard needs in one call, so the page doesn't have to
   // fetch each trip's requests separately
-  app.get("/api/me/trips", (req, res) => {
+  app.get("/api/me/trips", async (req, res) => {
     const user = signedInUser(currentUser, req);
     if (!user) return res.status(401).json({ error: "Not signed in." });
 
     const byDeparture = (a, b) => new Date(a.departure_time) - new Date(b.departure_time) || a.id - b.id;
+    const allTrips = await db.trips.list();
 
-    const driving = trips
-      .filter((trip) => trip.driver_id === user.id)
-      .sort(byDeparture)
-      .map((trip) => ({
-        ...trip,
-        requests: seatRequests.filter((request) => request.trip_id === trip.id),
-      }));
+    const driving = await Promise.all(
+      allTrips
+        .filter((trip) => trip.driver_id === user.id)
+        .sort(byDeparture)
+        .map(async (trip) => ({ ...trip, requests: await db.seatRequests.listForTrip(trip.id) })),
+    );
 
-    const riding = seatRequests
-      .filter((request) => request.rider_id === user.id)
-      .map((request) => ({ request, trip: trips.find((trip) => trip.id === request.trip_id) }))
+    const riding = (await db.seatRequests.listForRider(user.id))
+      .map((request) => ({ request, trip: allTrips.find((trip) => trip.id === request.trip_id) }))
       .filter((item) => item.trip)
       .sort((a, b) => byDeparture(a.trip, b.trip));
 
@@ -329,51 +311,60 @@ function createApp({
   // ---- User Story 5: Request a seat ----
 
   // The signed-in user's request on this trip, or null. Drives the button state.
-  app.get("/api/trips/:id/seat-requests/mine", (req, res) => {
+  app.get("/api/trips/:id/seat-requests/mine", async (req, res) => {
     const user = signedInUser(currentUser, req);
     if (!user) return res.status(401).json({ error: "Not signed in." });
     const id = parseId(req.params.id);
     if (!id) return res.status(400).json({ error: "Invalid trip id" });
-    if (!trips.some((trip) => trip.id === id)) return res.status(404).json({ error: "Trip not found" });
-    return res.json(findRequest(seatRequests, id, user.id));
+    if (!(await db.trips.get(id))) return res.status(404).json({ error: "Trip not found" });
+    return res.json(await db.seatRequests.findForRider(id, user.id));
   });
 
   // Driver-only list of requests on their trip (for US6 / US7 to build on).
-  app.get("/api/trips/:id/seat-requests", (req, res) => {
+  app.get("/api/trips/:id/seat-requests", async (req, res) => {
     const user = signedInUser(currentUser, req);
     if (!user) return res.status(401).json({ error: "Not signed in." });
     const id = parseId(req.params.id);
     if (!id) return res.status(400).json({ error: "Invalid trip id" });
-    const trip = trips.find((item) => item.id === id);
+    const trip = await db.trips.get(id);
     if (!trip) return res.status(404).json({ error: "Trip not found" });
     if (trip.driver_id !== user.id) {
       return res.status(403).json({ error: "Only the driver can see this trip's requests." });
     }
-    return res.json(seatRequests.filter((request) => request.trip_id === id));
+    return res.json(await db.seatRequests.listForTrip(id));
   });
 
-  app.post("/api/trips/:id/seat-requests", (req, res) => {
+  app.post("/api/trips/:id/seat-requests", async (req, res) => {
     const user = signedInUser(currentUser, req);
     if (!user) return res.status(401).json({ error: "Sign in to request a seat." });
     const id = parseId(req.params.id);
     if (!id) return res.status(400).json({ error: "Invalid trip id" });
-    const trip = trips.find((item) => item.id === id);
+    const trip = await db.trips.get(id);
     if (!trip) return res.status(404).json({ error: "Trip not found" });
 
-    const reason = seatRequestBlockReason(trip, user, seatRequests);
+    const reason = seatRequestBlockReason(trip, user, await db.seatRequests.listForTrip(id));
     if (reason) return res.status(409).json({ error: reason });
 
-    const request = createSeatRequest(seatRequests, trip, user);
-    notify.seatRequested(trip, request);
+    let request;
+    try {
+      request = await db.seatRequests.create({ trip_id: trip.id, rider_id: user.id, rider_name: user.name || "UCLA Student" });
+    } catch (error) {
+      // Two clicks at once: the database's one-request-per-rider rule rejected the second.
+      if (await db.seatRequests.findForRider(trip.id, user.id)) {
+        return res.status(409).json({ error: "You already have a request on this trip." });
+      }
+      throw error;
+    }
+    await notify.seatRequested(trip, request);
     return res.location(`/api/seat-requests/${request.id}`).status(201).json(request);
   });
 
-  app.delete("/api/seat-requests/:id", (req, res) => {
+  app.delete("/api/seat-requests/:id", async (req, res) => {
     const user = signedInUser(currentUser, req);
     if (!user) return res.status(401).json({ error: "Not signed in." });
     const id = parseId(req.params.id);
     if (!id) return res.status(400).json({ error: "Invalid seat request id" });
-    const request = seatRequests.find((item) => item.id === id);
+    const request = await db.seatRequests.get(id);
     // Someone else's request looks the same as a missing one.
     if (!request || request.rider_id !== user.id) {
       return res.status(404).json({ error: "Seat request not found" });
@@ -382,14 +373,14 @@ function createApp({
       return res.status(409).json({ error: "Only pending requests can be withdrawn." });
     }
 
-    withdrawSeatRequest(seatRequests, request);
-    const trip = trips.find((item) => item.id === request.trip_id);
-    if (trip) notify.seatRequestWithdrawn(trip, request);
+    await db.seatRequests.remove(id);
+    const trip = await db.trips.get(request.trip_id);
+    if (trip) await notify.seatRequestWithdrawn(trip, request);
     return res.status(204).end();
   });
 
   // ---- User Story 6: Accept or decline a seat request ----
-  app.post("/api/seat-requests/:id/:decision", (req, res) => {
+  app.post("/api/seat-requests/:id/:decision", async (req, res) => {
     const user = signedInUser(currentUser, req);
     if (!user) return res.status(401).json({ error: "Sign in to manage seat requests." });
 
@@ -399,10 +390,10 @@ function createApp({
       return res.status(400).json({ error: "Choose accept or decline." });
     }
 
-    const request = seatRequests.find((item) => item.id === id);
+    const request = await db.seatRequests.get(id);
     if (!request) return res.status(404).json({ error: "Seat request not found" });
 
-    const trip = trips.find((item) => item.id === request.trip_id);
+    const trip = await db.trips.get(request.trip_id);
     if (!trip) return res.status(404).json({ error: "Trip not found" });
 
     const blocked = manageTripError(trip, user.id);
@@ -414,75 +405,92 @@ function createApp({
       return res.status(409).json({ error: "This trip is full." });
     }
 
-    request.status = req.params.decision === "accept" ? "accepted" : "declined";
-    if (request.status === "accepted") trip.seats_available -= 1;
-    notify.seatRequestStatusChanged(trip, request);
-    return res.json({ trip, request });
+    // decide() only changes a pending request and takeSeat() only takes an open
+    // seat, so two clicks at once can't accept twice or overbook the trip.
+    const decided = await db.seatRequests.decide(id, req.params.decision === "accept" ? "accepted" : "declined");
+    if (!decided) {
+      return res.status(409).json({ error: "Only pending requests can be accepted or declined." });
+    }
+    let updatedTrip = trip;
+    if (decided.status === "accepted") {
+      updatedTrip = await db.trips.takeSeat(trip.id);
+      if (!updatedTrip) {
+        await db.seatRequests.undecide(id);
+        return res.status(409).json({ error: "This trip is full." });
+      }
+    }
+    await notify.seatRequestStatusChanged(updatedTrip, decided);
+    return res.json({ trip: updatedTrip, request: decided });
   });
 
   // ---- User Story 8: Trip group chat ----
-  app.get("/api/trips/:id/chat/messages", (req, res) => {
+  app.get("/api/trips/:id/chat/messages", async (req, res) => {
     const user = signedInUser(currentUser, req);
     if (!user) return res.status(401).json({ error: "Sign in to open this trip's chat." });
 
     const id = parseId(req.params.id);
     if (!id) return res.status(400).json({ error: "Invalid trip id" });
-    const trip = trips.find((item) => item.id === id);
+    const trip = await db.trips.get(id);
     if (!trip) return res.status(404).json({ error: "Trip not found" });
-    if (!canAccessTripChat(trip, seatRequests, user)) {
+    if (!canAccessTripChat(trip, await db.seatRequests.listForTrip(id), user)) {
       return res.status(403).json({ error: "Only the driver and accepted riders can access this trip's chat." });
     }
 
-    return res.json({ messages: listTripChatMessages(chatMessages, id) });
+    return res.json({ messages: await db.chatMessages.listForTrip(id) });
   });
 
-  app.post("/api/trips/:id/chat/messages", (req, res) => {
+  app.post("/api/trips/:id/chat/messages", async (req, res) => {
     const user = signedInUser(currentUser, req);
     if (!user) return res.status(401).json({ error: "Sign in to send a chat message." });
 
     const id = parseId(req.params.id);
     if (!id) return res.status(400).json({ error: "Invalid trip id" });
-    const trip = trips.find((item) => item.id === id);
+    const trip = await db.trips.get(id);
     if (!trip) return res.status(404).json({ error: "Trip not found" });
-    if (!canAccessTripChat(trip, seatRequests, user)) {
+    if (!canAccessTripChat(trip, await db.seatRequests.listForTrip(id), user)) {
       return res.status(403).json({ error: "Only the driver and accepted riders can access this trip's chat." });
     }
 
     const { error, message } = validateChatMessage(req.body);
     if (error) return res.status(400).json({ error });
 
-    const savedMessage = createTripChatMessage(chatMessages, trip, user, message);
+    const savedMessage = await db.chatMessages.create({
+      trip_id: trip.id,
+      sender_id: user.id,
+      sender_name: user.name || "UCLA Student",
+      message,
+    });
     return res.location(`/api/trips/${id}/chat/messages/${savedMessage.id}`)
       .status(201)
       .json(savedMessage);
   });
 
   // ---- User Story 9: Request notifications ----
-  app.get("/api/notifications", (req, res) => {
+  app.get("/api/notifications", async (req, res) => {
     const user = signedInUser(currentUser, req);
     if (!user) return res.status(401).json({ error: "Not signed in." });
-    return res.json(notify.listFor(user.id));
+    return res.json(await notify.listFor(user.id));
   });
 
-  app.get("/api/notifications/unread-count", (req, res) => {
+  app.get("/api/notifications/unread-count", async (req, res) => {
     const user = signedInUser(currentUser, req);
     if (!user) return res.status(401).json({ error: "Not signed in." });
-    return res.json({ count: notify.unreadCount(user.id) });
+    return res.json({ count: await notify.unreadCount(user.id) });
   });
 
-  app.post("/api/notifications/read-all", (req, res) => {
+  app.post("/api/notifications/read-all", async (req, res) => {
     const user = signedInUser(currentUser, req);
     if (!user) return res.status(401).json({ error: "Not signed in." });
-    notify.markAllRead(user.id);
+    await notify.markAllRead(user.id);
     return res.status(204).end();
   });
 
-  app.post("/api/notifications/:id/read", (req, res) => {
+  app.post("/api/notifications/:id/read", async (req, res) => {
     const user = signedInUser(currentUser, req);
     if (!user) return res.status(401).json({ error: "Not signed in." });
     const id = parseId(req.params.id);
     if (!id) return res.status(400).json({ error: "Invalid notification id" });
-    const notification = notify.markRead(user.id, id);
+    const notification = await notify.markRead(user.id, id);
     if (!notification) return res.status(404).json({ error: "Notification not found" });
     return res.json(notification);
   });
