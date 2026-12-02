@@ -5,7 +5,7 @@ const departureFormat = new Intl.DateTimeFormat('en-US', {
   timeZone: 'America/Los_Angeles', dateStyle: 'medium', timeStyle: 'short',
 })
 
-function SearchResults({ query, requestsView, onRetry, clearFilters, resultsSearch }) {
+function SearchResults({ query, requestsView, onRetry, clearFilters, resultsSearch, postedRequestId }) {
   const [result, setResult] = useState({ items: null, error: '' })
   const endpoint = requestsView ? '/api/ride-requests' : '/api/trips'
   const noun = requestsView ? 'ride request' : 'trip'
@@ -64,15 +64,21 @@ function SearchResults({ query, requestsView, onRetry, clearFilters, resultsSear
     </>
   )
 
+  const postedRequest = result.items.find((item) => item.id === postedRequestId)
+  const items = postedRequest
+    ? [postedRequest, ...result.items.filter((item) => item.id !== postedRequestId)]
+    : result.items
+
   return (
     <>
       {resultsHeader(`${result.items.length} ${noun}${result.items.length === 1 ? '' : 's'} found`)}
       <ul className="trip-list" aria-label={requestsView ? 'Ride requests' : 'Available trips'}>
-        {result.items.map((item) => (
+        {items.map((item) => (
           <li key={item.id} className="trip-summary">
             {requestsView ? (
               <>
                 <h2>{item.destination}</h2>
+                {item.id === postedRequestId && <p className="muted">Your new request</p>}
                 <p>Departure window: <time dateTime={item.earliest_departure}>{departureFormat.format(new Date(item.earliest_departure))}</time>
                   {' – '}<time dateTime={item.latest_departure}>{departureFormat.format(new Date(item.latest_departure))}</time> (Los Angeles)</p>
                 <p><Link className="secondary-link" to={`/trips/new?ride_request=${item.id}`}>Offer a Ride</Link></p>
@@ -173,7 +179,7 @@ function BrowseTripsPage() {
   return (
     <section className="browse-page" aria-labelledby="browse-title">
       <h1 id="browse-title">Find a ride</h1>
-      {requestsView && state?.rideRequestPosted && <p role="status">Ride request posted.</p>}
+      {requestsView && state?.postedRequestId != null && <p role="status">Ride request posted.</p>}
       <div className="browse-tabs" role="tablist" aria-label="Browse rides" onKeyDown={handleTabKey}>
         <button type="button" role="tab" id="trips-tab" aria-selected={!requestsView}
           aria-controls="browse-panel" tabIndex={requestsView ? -1 : 0} onClick={() => switchView(false)}>
@@ -245,6 +251,7 @@ function BrowseTripsPage() {
         {requestsView && <p><Link className="secondary-link" to="/ride-requests/new">Post a ride request</Link></p>}
         <SearchResults key={`results:${requestsView}:${query}:${attempt}`} query={resultParams.toString()}
           resultsSearch={search}
+          postedRequestId={requestsView ? state?.postedRequestId : undefined}
           requestsView={requestsView} onRetry={() => setAttempt((previous) => previous + 1)}
           clearFilters={<Link className="secondary-link" to={requestsView ? '/trips?view=requests' : '/trips'}
             state={{ browseAdvancedOpen: !requestsView && advancedOpen }}
