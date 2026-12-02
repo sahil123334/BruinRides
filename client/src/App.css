@@ -166,6 +166,11 @@
 .field input:focus, .field select:focus, .field textarea:focus { outline: 2px solid var(--focus); outline-offset: 1px; }
 .field input[aria-invalid='true'], .field select[aria-invalid='true'], .field textarea[aria-invalid='true'] { border-color: var(--danger); }
 .field-row { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.trip-form-page { max-width: 800px; }
+.trip-form-departure-row { grid-template-columns: 1fr; }
+@media (min-width: 680px) {
+  .trip-form-departure-row { grid-template-columns: minmax(0, 2fr) repeat(2, minmax(0, 1fr)); }
+}
 .field-error { color: var(--danger); font-size: 13px; }
 .submit-error { color: var(--danger); margin: 0 0 16px; }
 

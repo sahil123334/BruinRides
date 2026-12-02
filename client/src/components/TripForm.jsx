@@ -64,21 +64,23 @@ function TripForm({
     }
   }
   return (
-    <section className="trip-page" aria-labelledby="form-title">
+    <section className="trip-page trip-form-page" aria-labelledby="form-title">
       <h1 id="form-title">{title}</h1>
       <p className="page-intro">{intro}</p>
       {children}
       <form onSubmit={handleSubmit} noValidate>
-        <Field name="origin" label="Starting point *" error={errors.origin}>
-          <input {...inputProps('origin')} placeholder="e.g. UCLA Centennial Hall" maxLength={121} />
-        </Field>
-        <Field name="destination" label="Destination *" error={errors.destination}>
-          <input {...inputProps('destination')} placeholder="e.g. LAX Terminal 4" maxLength={121} />
-        </Field>
-        <Field name="departure_time" label="Departure date and time (Pacific Time) *" error={errors.departure_time}>
-          <input {...inputProps('departure_time')} type="datetime-local" />
-        </Field>
         <div className="field-row">
+          <Field name="origin" label="Starting point *" error={errors.origin}>
+            <input {...inputProps('origin')} placeholder="e.g. UCLA Centennial Hall" maxLength={121} />
+          </Field>
+          <Field name="destination" label="Destination *" error={errors.destination}>
+            <input {...inputProps('destination')} placeholder="e.g. LAX Terminal 4" maxLength={121} />
+          </Field>
+        </div>
+        <div className="field-row trip-form-departure-row">
+          <Field name="departure_time" label="Departure date and time (Pacific Time) *" error={errors.departure_time}>
+            <input {...inputProps('departure_time')} type="datetime-local" />
+          </Field>
           <Field name="seats_total" label="Open seats *" error={errors.seats_total}>
             <input {...inputProps('seats_total')} type="number" min="1" max="7" step="1" />
           </Field>
@@ -87,7 +89,7 @@ function TripForm({
           </Field>
         </div>
         <Field name="notes" label={<>Notes <span className="optional">(optional)</span></>} error={errors.notes}>
-          <textarea {...inputProps('notes')} rows="4" maxLength={1001}
+          <textarea {...inputProps('notes')} rows="3" maxLength={1001}
             placeholder="Luggage space, pickup instructions, or anything riders should know" />
         </Field>
         {submitError && <p className="submit-error" role="alert">{submitError}</p>}
@@ -95,7 +97,7 @@ function TripForm({
           {submitting ? busyLabel : submitLabel}
         </button>
       </form>
-</section>
+    </section>
   )
 }
 
