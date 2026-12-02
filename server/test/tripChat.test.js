@@ -178,6 +178,28 @@ test("chat accepts a message at the 1000 character limit", async (t) => {
   assert.equal(chatMessages.length, 1);
 });
 
+test("chat sender details and timestamp come from the server", async (t) => {
+  const { call } = await startServer(t, {
+    seatRequests: [makeRequest(ACCEPTED_RIDER, "accepted")],
+  });
+
+  const response = await call("POST", "/api/trips/7/chat/messages", ACCEPTED_RIDER, {
+    message: "See you soon",
+    sender_id: OTHER.id,
+    sender_name: OTHER.name,
+    trip_id: 999,
+    created_at: "2000-01-01T00:00:00.000Z",
+  });
+
+  assert.equal(response.status, 201);
+  const saved = await response.json();
+  assert.equal(saved.sender_id, ACCEPTED_RIDER.id);
+  assert.equal(saved.sender_name, ACCEPTED_RIDER.name);
+  assert.equal(saved.trip_id, 7);
+  assert.notEqual(saved.created_at, "2000-01-01T00:00:00.000Z");
+  assert.ok(Number.isFinite(Date.parse(saved.created_at)));
+});
+
 test("posting to the chat requires a participant and a signed-in user", async (t) => {
   const { call, chatMessages } = await startServer(t, {
     seatRequests: [makeRequest(PENDING_RIDER, "pending")],
