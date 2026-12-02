@@ -17,9 +17,6 @@ function createUsersStore(pool) {
     findByGoogleId(googleId) {
       return one(`SELECT ${COLUMNS} FROM users WHERE google_id = $1`, [googleId]);
     },
-    findById(id) {
-      return one(`SELECT ${COLUMNS} FROM users WHERE id = $1`, [id]);
-    },
   };
 }
 

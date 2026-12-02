@@ -82,14 +82,18 @@ function createApp({
     path: "/",
   };
 
+  // The cookie holds the Google account id, not the users-table row id. A row
+  // id means different people in different databases, so an old cookie from a
+  // teammate's local users could sign them in as someone else in Supabase.
   async function userFromSession(req) {
-    let sub;
+    let googleId;
     try {
-      ({ sub } = jwt.verify(req.cookies[SESSION_COOKIE], auth.jwtSecret));
+      ({ googleId } = jwt.verify(req.cookies[SESSION_COOKIE], auth.jwtSecret));
     } catch {
       return null; // missing, expired or tampered
     }
-    return users.findById(sub);
+    if (typeof googleId !== "string") return null; // old row-id cookie
+    return users.findByGoogleId(googleId);
   }
 
   app.post("/api/auth/google", async (req, res) => {
@@ -120,7 +124,7 @@ function createApp({
         name: payload.name,
         picture: payload.picture,
       }));
-    res.cookie(SESSION_COOKIE, jwt.sign({ sub: user.id }, auth.jwtSecret, { expiresIn: `${SESSION_DAYS}d` }), cookieOptions);
+    res.cookie(SESSION_COOKIE, jwt.sign({ googleId: payload.sub }, auth.jwtSecret, { expiresIn: `${SESSION_DAYS}d` }), cookieOptions);
     return res.json({ user });
   });
 

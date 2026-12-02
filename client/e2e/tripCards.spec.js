@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test'
 
 // Trip cards on Find a ride show date, seats and price together on one line.
-// The card labels its departure time in Pacific Time.
+// Times are marked PT like everywhere else in the app (see tripTimeZone.spec.js).
 
 test('a trip card shows date, seats and price on one line', async ({ page }) => {
   const destination = 'Trip Card Meta Line Airport'
