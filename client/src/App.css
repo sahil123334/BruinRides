@@ -42,15 +42,39 @@
 .browse-tabs button:focus-visible { outline: 2px solid #3975a8; outline-offset: 2px; }
 .search-actions { display: flex; align-items: center; gap: 20px; flex-wrap: wrap; }
 .trip-list { padding: 0; list-style: none; }
-.trip-summary { border: 1px solid #ddd; border-radius: 4px; padding: 20px; margin-bottom: 16px; }
-.trip-summary h2 { font-size: 20px; margin: 0 0 12px; overflow-wrap: anywhere; }
+.trip-summary {
+  background: #fff;
+  border: 1px solid #e0e2df;
+  border-radius: 6px;
+  padding: 20px;
+  margin-bottom: 12px;
+  transition: border-color 150ms ease;
+}
+.trip-summary:hover {
+  border-color: #005190;
+}
+
+.trip-summary h2 {
+  font-size: 24x;
+  font-weight: 600;
+  letter-spacing: -0.3px;
+  margin: 0 0 12px;
+  overflow-wrap: anywhere;
+}
+
 .trip-summary h2 a { color: #245d8d; }
 .trip-summary p { margin: 8px 0 0; }
 
 .page-container {
-  max-width: 760px;
+  max-width: 960px;
   margin: 0 auto;
-  padding: 32px 20px 60px;
+  padding: 40px 24px 60px;
+}
+
+.page-container h1 {
+  font-size: 28px;
+  font-weight: 600;
+  letter-spacing: -0.7px;
 }
 
 .trip-page { max-width: 600px; margin: 0 auto; }
