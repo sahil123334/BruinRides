@@ -47,3 +47,14 @@ CREATE TABLE IF NOT EXISTS seat_requests (
   created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
   UNIQUE (trip_id, rider_id)
 );
+
+-- In-app notifications (User Story 9). trip_id is NULL for ones not about a trip.
+CREATE TABLE IF NOT EXISTS notifications (
+  id SERIAL PRIMARY KEY,
+  user_id INTEGER NOT NULL,
+  type TEXT NOT NULL,
+  message TEXT NOT NULL,
+  trip_id INTEGER,
+  read BOOLEAN NOT NULL DEFAULT false,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);

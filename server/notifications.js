@@ -1,7 +1,7 @@
 // User Story 9: Request notifications.
-// Temporary in-memory store until the PostgreSQL schema is integrated.
 // Other stories create notifications through the helpers below instead of
-// pushing to the list directly, so the storage can be swapped in one place.
+// saving rows directly, so the wording lives in one place.
+const { createMemoryNotificationsStore } = require("./notificationsStore");
 
 const TYPES = {
   SEAT_REQUEST_SUBMITTED: "seat_request_submitted",
@@ -11,46 +11,11 @@ const TYPES = {
   TRIP_CANCELLED: "trip_cancelled",
 };
 
-function createNotificationStore(notifications = []) {
-  function add({ userId, type, message, tripId = null }) {
-    const nextId = notifications.reduce((highest, item) => Math.max(highest, item.id), 0) + 1;
-    const notification = {
-      id: nextId,
-      user_id: userId,
-      type,
-      message,
-      trip_id: tripId,
-      read: false,
-      created_at: new Date().toISOString(),
-    };
-    notifications.push(notification);
-    return notification;
-  }
-
-  // Newest first.
-  function listFor(userId) {
-    return notifications
-      .filter((item) => item.user_id === userId)
-      .sort((a, b) => b.id - a.id);
-  }
-
-  function unreadCount(userId) {
-    return notifications.filter((item) => item.user_id === userId && !item.read).length;
-  }
-
-  // Returns the notification, or null when it doesn't exist or isn't the user's.
-  function markRead(userId, id) {
-    const notification = notifications.find((item) => item.id === id && item.user_id === userId);
-    if (!notification) return null;
-    notification.read = true;
-    return notification;
-  }
-
-  function markAllRead(userId) {
-    for (const item of notifications) {
-      if (item.user_id === userId) item.read = true;
-    }
-  }
+// Builds the notification messages and saves them through `store`
+// (notificationsStore.js: Postgres in the real server, memory in tests).
+// With the Postgres store every function returns a Promise; callers await them.
+function createNotifier(store) {
+  const { add, listFor, unreadCount, markRead, markAllRead } = store;
 
   const route = (trip) => `${trip.origin} → ${trip.destination}`;
 
@@ -119,4 +84,9 @@ function createNotificationStore(notifications = []) {
   };
 }
 
-module.exports = { createNotificationStore, NOTIFICATION_TYPES: TYPES };
+// The original in-memory version (an array), kept for existing callers and tests.
+function createNotificationStore(notifications = []) {
+  return createNotifier(createMemoryNotificationsStore(notifications));
+}
+
+module.exports = { createNotifier, createNotificationStore, NOTIFICATION_TYPES: TYPES };
