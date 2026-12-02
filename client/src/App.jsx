@@ -1,4 +1,4 @@
-import { BrowserRouter, Link, Navigate, Route, Routes } from 'react-router-dom'
+import { BrowserRouter, Link, Navigate, NavLink, Route, Routes } from 'react-router-dom'
 import CreateTripPage from './pages/CreateTripPage.jsx'
 import TripDetailPage from './pages/TripDetailPage.jsx'
 import BrowseTripsPage from './pages/BrowseTripsPage.jsx'
@@ -22,10 +22,10 @@ function App() {
       <header className="site-header">
         <Link className="brand" to="/trips">Bruin<span>Rides</span></Link>
         <nav aria-label="Main navigation">
-          <Link to="/trips">Find a ride</Link>
-          <Link to="/trips/new">Post a trip</Link>
-          <Link to="/ride-requests/new">Request a ride</Link>
-          <Link to="/dashboard">My trips</Link>
+          <NavLink to="/trips" end>Find a ride</NavLink>
+          <NavLink to="/trips/new">Post a trip</NavLink>
+          <NavLink to="/ride-requests/new">Request a ride</NavLink>
+          <NavLink to="/dashboard">My trips</NavLink>
           <NotificationBell />
           {import.meta.env.DEV && <DemoUserSwitcher />}
           <AccountMenu />

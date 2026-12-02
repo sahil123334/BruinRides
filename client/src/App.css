@@ -35,6 +35,13 @@
   color: var(--brand);
 }
 
+.site-header nav a[aria-current='page'] {
+  color: var(--brand);
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 6px;
+}
+
 .search-form { margin-bottom: 28px; }
 .browse-tabs {
   display: flex;
