@@ -5,7 +5,7 @@ const departureFormat = new Intl.DateTimeFormat('en-US', {
   timeZone: 'America/Los_Angeles', dateStyle: 'medium', timeStyle: 'short',
 })
 
-function SearchResults({ query, requestsView, onRetry, clearFilters }) {
+function SearchResults({ query, requestsView, onRetry, clearFilters, resultsSearch }) {
   const [result, setResult] = useState({ items: null, error: '' })
   const endpoint = requestsView ? '/api/ride-requests' : '/api/trips'
   const noun = requestsView ? 'ride request' : 'trip'
@@ -79,11 +79,11 @@ function SearchResults({ query, requestsView, onRetry, clearFilters }) {
               </>
             ) : (
               <>
-                <h2><Link to={`/trips/${item.id}`}>{item.origin} &rarr; {item.destination}</Link></h2>
+                <h2><Link to={`/trips/${item.id}`} state={{ resultsSearch }}>{item.origin} &rarr; {item.destination}</Link></h2>
                 <p className="trip-meta"><time dateTime={item.departure_time}>{departureFormat.format(new Date(item.departure_time))} PT</time>
                   {' · '}{item.seats_available} {item.seats_available === 1 ? 'seat' : 'seats'} available · ${Number(item.price).toFixed(2)} per seat</p>
                 <p className="muted">Driver: {item.driver_name}</p>
-                <p><Link className="secondary-link" to={`/trips/${item.id}`}
+                <p><Link className="secondary-link" to={`/trips/${item.id}`} state={{ resultsSearch }}
                   aria-label={`View trip from ${item.origin} to ${item.destination}`}>View trip</Link></p>
               </>
             )}
@@ -95,7 +95,7 @@ function SearchResults({ query, requestsView, onRetry, clearFilters }) {
 }
 
 function BrowseTripsPage() {
-  const { key: locationKey, state } = useLocation()
+  const { key: locationKey, search, state } = useLocation()
   const navigationType = useNavigationType()
   const [searchParams, setSearchParams] = useSearchParams()
   const [attempt, setAttempt] = useState(0)
@@ -244,6 +244,7 @@ function BrowseTripsPage() {
         </form>
         {requestsView && <p><Link className="secondary-link" to="/ride-requests/new">Post a ride request</Link></p>}
         <SearchResults key={`results:${requestsView}:${query}:${attempt}`} query={resultParams.toString()}
+          resultsSearch={search}
           requestsView={requestsView} onRetry={() => setAttempt((previous) => previous + 1)}
           clearFilters={<Link className="secondary-link" to={requestsView ? '/trips?view=requests' : '/trips'}
             state={{ browseAdvancedOpen: !requestsView && advancedOpen }}

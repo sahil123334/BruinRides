@@ -98,11 +98,13 @@
 .browse-results-header { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 8px 16px; }
 .browse-results-header p { margin: 0; }
 .trip-list { padding: 0; list-style: none; }
-.trip-summary {
+.trip-summary, .trip-detail-summary {
   background: #fff;
   border: 1px solid var(--border);
   border-radius: var(--radius);
   padding: 20px;
+}
+.trip-summary {
   margin-bottom: 12px;
   transition: border-color 150ms ease;
 }
@@ -184,7 +186,24 @@
 .primary-button:disabled { opacity: 0.65; }
 .detail-card { max-width: 600px; margin: 0 auto; }
 .detail-card h1 { margin-bottom: 8px; }
+.trip-detail-page { max-width: 800px; }
+.trip-detail-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 12px;
+  color: var(--muted);
+  text-decoration: none;
+}
+.trip-detail-back:hover, .trip-detail-back:focus-visible {
+  color: var(--link);
+  text-decoration: underline;
+}
+.trip-detail-summary h1 { margin: 0; overflow-wrap: anywhere; }
 .trip-facts { margin: 24px 0; display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.trip-detail-summary .trip-facts { grid-template-columns: minmax(0, 2fr) repeat(2, minmax(0, 1fr)); }
+.trip-detail-notes { grid-column: span 2; }
+.trip-detail-summary > .trip-actions { margin-bottom: 0; }
 .trip-facts div { border-bottom: 1px solid var(--border); padding-bottom: 10px; min-width: 0; }
 .trip-facts dt { font-weight: 600; margin-bottom: 4px; }
 .trip-facts dd { margin: 0; overflow-wrap: anywhere; }
@@ -208,6 +227,8 @@
 
 @media (max-width: 520px) {
   .field-row, .trip-facts { grid-template-columns: 1fr; }
+  .trip-detail-summary .trip-facts { grid-template-columns: 1fr; }
+  .trip-detail-notes { grid-column: auto; }
   .trip-facts .wide { grid-column: auto; }
   .pending-request-list > li { align-items: flex-start; flex-direction: column; }
 }

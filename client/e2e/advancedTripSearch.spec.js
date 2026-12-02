@@ -140,7 +140,7 @@ test('advanced searches survive detail links, history, refresh, and clearing fil
   await expect(page.getByRole('status')).toHaveText('2 trips found')
   const secondSearch = page.url()
   await page.getByRole('link', { name: `Higher-price pickup → ${destination}` }).click()
-  await expect(page.getByRole('heading', { name: 'Trip details' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: `Higher-price pickup → ${destination}` })).toBeVisible()
   await page.goBack()
   await expect(page).toHaveURL(secondSearch)
   await expect(price).toHaveValue('25')
