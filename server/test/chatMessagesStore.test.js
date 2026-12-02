@@ -50,8 +50,8 @@ for (const [kind, freshStore] of Object.entries(STORES)) {
 
 test("chat messages (memory): uses the array it was given and keeps time order over id order", async () => {
   const existing = [
-    { id: 2, ...FROM_RIDER, created_at: "2099-01-01T00:00:02.000Z" },
-    { id: 1, ...FROM_DRIVER, created_at: "2099-01-01T00:00:01.000Z" },
+    { id: 2, ...FROM_RIDER, created_at: "2020-01-01T00:00:02.000Z" },
+    { id: 1, ...FROM_DRIVER, created_at: "2020-01-01T00:00:01.000Z" },
   ];
   const messages = createMemoryChatMessagesStore(existing);
 
