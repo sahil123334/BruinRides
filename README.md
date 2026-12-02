@@ -32,9 +32,10 @@ Built for CS 35L at UCLA, Fall 2026.
 
 ## Getting Started
 
-Users are stored in PostgreSQL (see [Database](#database-supabase-postgres)).
-Trips, ride requests, seat requests and notifications are still temporary
-in-memory data until they move to the database. Login uses UCLA Google accounts
+All data (users, trips, ride requests, seat requests, notifications and chat)
+is stored in PostgreSQL when `DATABASE_URL` is set (see
+[Database](#database-supabase-postgres)). Without it, the server keeps data in
+memory and loses it on restart. Login uses UCLA Google accounts
 (see [Login setup](#user-story-1-log-in-with-a-ucla-google-account)).
 
 ```bash
@@ -44,7 +45,7 @@ cd BruinRides
 # backend (local demo of User Story 2)
 cd server
 npm ci
-DEMO_AUTH=1 npm run dev
+DEMO_AUTH=1 npm run dev   # or put DEMO_AUTH=1 in server/.env
 
 # frontend (new terminal)
 cd ../client
@@ -73,24 +74,53 @@ contains the database password), or copy it from Supabase > **Connect** >
 **Session pooler**. On startup the server creates any missing tables from
 `server/schema.sql`.
 
-**Where the SQL lives:** only three files touch the database:
+**Tables:** `users`, `trips`, `ride_requests`, `seat_requests`,
+`notifications`, `chat_messages` (all in `server/schema.sql`).
+
+**Where the SQL lives:** only the schema and the store files touch the database:
 
 - `server/schema.sql`: the `CREATE TABLE` statements (safe to run more than once)
 - `server/db.js`: runs the schema
-- `server/usersStore.js`: the queries for the `users` table
+- `server/usersStore.js`, `tripsStore.js`, `rideRequestsStore.js`,
+  `seatRequestsStore.js`, `notificationsStore.js`, `chatMessagesStore.js`:
+  one file per table
+
+Each store file has two versions with the same functions: a Postgres one
+(`createTripsStore(pool)`) used by the real server, and an in-memory one
+(`createMemoryTripsStore(array)`) used when tests pass arrays into `createApp`.
+The same tests run against both, so they behave alike.
 
 Routes call store functions instead of writing SQL, so switching to a local
 PostgreSQL only means changing `DATABASE_URL` and the `ssl` option in
 `server/index.js`. Switching to another SQL database means changing the driver,
 the query placeholders (`$1`) and `schema.sql`.
 
-**Tests never touch Supabase.** Server tests use `pg-mem`, an in-memory
-Postgres, so every test starts with an empty database. Browser tests blank
-`DATABASE_URL` and use `DEMO_AUTH` instead.
+**Tests never touch Supabase.** Store tests use `pg-mem`, an in-memory
+Postgres, so every test starts with an empty database. Route tests and browser
+tests use the in-memory stores (browser tests blank `DATABASE_URL` and use
+`DEMO_AUTH`).
 
-**Tables so far:** `users`. Each remaining in-memory list (trips, ride requests,
-seat requests, notifications) should move to its own table in its own PR,
-with tests first.
+**Many users at once:** each change is a single `INSERT`, `UPDATE` or `DELETE`,
+so Postgres keeps simultaneous requests apart. Accepting a seat only succeeds
+while the request is still pending and the trip still has an open seat
+(`UPDATE ... WHERE seats_available > 0`), so two clicks can't overbook a trip.
+The database also rejects a second seat request from the same rider on a trip.
+
+**Design notes and limits:**
+
+- User ids on trips, requests and messages (`driver_id`, `rider_id`, ...) are not
+  foreign keys to `users`, because demo users (`DEMO_AUTH`) have no user row.
+  Names are saved on each row instead.
+- Tables don't reference each other with foreign keys yet (for example
+  `seat_requests.trip_id`). Adding them is the next step.
+- The 2 sample trips only load in memory mode; a real database starts empty.
+
+**Note:** Moving all data into Postgres was planned too late. Only the `users`
+table existed before this, which was a big oversight on our side. Because of
+the deadline, the rest of the database work was written with help from an AI
+coding assistant. It followed the same test-first process (failing tests
+committed before each change), and every change was reviewed and run by Jaivin
+before committing.
 
 ### User Story 1: Log in with a UCLA Google account
 
@@ -146,9 +176,8 @@ starts but login is off.
   header when successful.
 - After posting, the browser navigates to `/trips/:id`, which uses the existing
   `GET /api/trips/:id` endpoint.
-- Created trips are currently stored in the same in-memory list as User Story 4's
-  sample trips. **They disappear when the server restarts.** Replace this list
-  with the team's PostgreSQL queries when the schema is ready.
+- Created trips are saved in the `trips` table (see
+  [Database](#database-supabase-postgres)).
 - Once User Story 1 is available, its authentication middleware should set
   `req.user = { id, name }` before the trip routes, and the local demo flag
   should be removed.
@@ -181,9 +210,8 @@ npm run build
   no matches returns HTTP 200 with `[]`; the page shows “No trips found.”
 - Each result links to the existing trip detail page. Posting a trip makes it
   immediately searchable. Browsing does not require the demo authentication flag.
-- Storage is still in memory. The database integration must preserve these API
-  fields, including converting stored `price_cents` into `price` in dollars
-  and calculating `seats_available` from accepted requests.
+- Search reads trips from the `trips` table and keeps these API fields
+  (`price` in dollars, `seats_available`).
 ### User Story 4: View trip details
 - /trips/:id shows the driver, route, departure (in Los Angeles time), available seats out of the total, price per seat, and the driver's notes.
 - GET /api/trips/:id returns the trip, HTTP 404 for an unknown trip, or HTTP 400 for an ID that isn't a positive integer.
@@ -268,17 +296,14 @@ the client cannot choose the requester identity. For example:
 }
 ```
 
-**Integration still pending:** ride requests currently live in a separate
-in-memory array and disappear when the backend restarts. Real login also remains
-unmerged. Use `DEMO_AUTH=1` for the local demo described above. The proposed
+Ride requests are saved in the `ride_requests` table (see
+[Database](#database-supabase-postgres)). Use `DEMO_AUTH=1` for the local demo
+described above. The proposed
 `ride_requests` table and integration requirements are in
 [the schema draft](docs/api-design.md#ride_requests-us10).
 
-Once the shared implementations are available, coordinate with **Jaivin** to
-connect real authentication and verify signed-in/signed-out request creation,
-and with **Raghav** to add PostgreSQL storage and a restart-persistence test.
-Those integration tests remain outstanding; the current tests use injected
-users or demo authentication and in-memory storage.
+Route tests use injected users or demo authentication with the in-memory
+store; `server/test/rideRequestsStore.test.js` covers saving to Postgres.
 
 The US10 implementation checkpoint passed 49 backend tests, 14 frontend unit
 tests, 40 Chromium browser tests, client lint, and the production build.
@@ -381,7 +406,7 @@ Sahil Reddy, Jaivin Phabiani, Shreyam Battacharya, Akhil Byju, Raghav Arul
 | `GET /api/trips/:id/seat-requests` | Driver only (403 otherwise): every request on the trip. |
 | `DELETE /api/seat-requests/:id` | Withdraws your own pending request. 204, 404, or 409. |
 
-Seat requests live in `app.locals.seatRequests` (in memory) with fields
+Seat requests are saved in the `seat_requests` table with fields
 `id, trip_id, rider_id, rider_name, status, created_at`.
 
 ### User Story 6: Accept or decline seat requests
@@ -405,9 +430,8 @@ Seat requests live in `app.locals.seatRequests` (in memory) with fields
   declined requests.
 - Messages show the sender name and timestamp. The open chat refreshes every
   second while visible so new messages show up for other participants.
-- Chat messages are currently kept in `app.locals.chatMessages` in memory,
-  following the rest of the temporary API storage. Database integration should
-  preserve message history across server restarts.
+- Chat messages are saved in the `chat_messages` table, so history survives
+  server restarts.
 
 | Endpoint | Behavior |
 | -------- | -------- |
