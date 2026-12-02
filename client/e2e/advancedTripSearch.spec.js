@@ -167,8 +167,7 @@ test('advanced searches survive detail links, history, refresh, and clearing fil
   await expect(price).toHaveValue('')
   await expect(seats).toHaveValue('')
   await expect(sort).toHaveValue('departure')
-  await expect(price).toBeHidden()
-  await page.getByText('Advanced filters', { exact: true }).click()
+  await expect(price).toBeVisible()
   await price.fill('0')
   await seats.selectOption('7')
   await sort.selectOption('price_asc')
@@ -176,6 +175,7 @@ test('advanced searches survive detail links, history, refresh, and clearing fil
   await expect(price).toHaveValue('')
   await expect(seats).toHaveValue('')
   await expect(sort).toHaveValue('departure')
+  await expect(price).toBeVisible()
 })
 
 for (const [query, message] of [

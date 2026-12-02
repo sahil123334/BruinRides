@@ -108,7 +108,8 @@ function BrowseTripsPage() {
   const requestsView = searchParams.get('view') === 'requests'
   const hasAdvancedFilters = Boolean(searchParams.get('max_price') || searchParams.get('min_seats') ||
     (searchParams.get('sort') && searchParams.get('sort') !== 'departure'))
-  const advancedOpen = advancedDisclosure?.formKey === formKey ? advancedDisclosure.open : hasAdvancedFilters
+  const advancedOpen = advancedDisclosure?.formKey === formKey
+    ? advancedDisclosure.open : (state?.browseAdvancedOpen ?? hasAdvancedFilters)
   const resultParams = new URLSearchParams(searchParams)
   resultParams.delete('view')
   if (requestsView) {
@@ -127,7 +128,7 @@ function BrowseTripsPage() {
     else params.delete(name)
     if (params.toString() === latestParams.current.toString()) return
     latestParams.current = params
-    setSearchParams(params, { replace: true, state: { browseFormKey: formKey } })
+    setSearchParams(params, { replace: true, state: { ...state, browseFormKey: formKey } })
   }
 
   function handlePriceChange(event) {
@@ -245,6 +246,7 @@ function BrowseTripsPage() {
         <SearchResults key={`results:${requestsView}:${query}:${attempt}`} query={resultParams.toString()}
           requestsView={requestsView} onRetry={() => setAttempt((previous) => previous + 1)}
           clearFilters={<Link className="secondary-link" to={requestsView ? '/trips?view=requests' : '/trips'}
+            state={{ browseAdvancedOpen: !requestsView && advancedOpen }}
             onClick={() => setAttempt((previous) => previous + 1)}>Clear filters</Link>} />
       </div>
     </section>
