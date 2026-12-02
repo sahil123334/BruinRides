@@ -21,7 +21,7 @@ async function postTrip(page, destination) {
   return page.url().match(/\/trips\/(\d+)/)[1]
 }
 
-async function requestAndAcceptSeat(driverPage, riderPage, tripId) {
+async function requestAndAcceptSeat(driverPage, riderPage, tripId, destination) {
   await actAs(riderPage, '201')
   await riderPage.goto(`/trips/${tripId}`)
   await riderPage.getByRole('button', { name: 'Request a Seat' }).click()
@@ -29,10 +29,12 @@ async function requestAndAcceptSeat(driverPage, riderPage, tripId) {
 
   await actAs(driverPage, null)
   await driverPage.goto('/dashboard')
+  // the exact card for this test's trip, since earlier tests leave other trips on the dashboard
   const myTrip = driverPage.getByRole('list', { name: "Trips you're driving" })
-    .getByRole('listitem', { name: new RegExp(`Chat Test Airport`) })
+    .getByRole('listitem', { name: `UCLA → ${destination}` })
   await myTrip.getByRole('button', { name: 'Accept' }).click()
   await expect(myTrip).toContainText('1 accepted')
+  return myTrip
 }
 
 test('the driver and accepted rider see messages within two seconds with sender and time', async ({ page, browser }) => {
@@ -43,10 +45,12 @@ test('the driver and accepted rider see messages within two seconds with sender 
   const riderPage = await riderContext.newPage()
 
   try {
-    const tripId = await postTrip(page, 'Chat Test Airport')
-    await requestAndAcceptSeat(page, riderPage, tripId)
+    // unique destination so this card can't collide with any other trip on the dashboard
+    const destination = `Chat Test Airport ${Date.now()}`
+    const tripId = await postTrip(page, destination)
+    const myTrip = await requestAndAcceptSeat(page, riderPage, tripId, destination)
 
-    await page.getByRole('link', { name: 'Open trip chat' }).click()
+    await myTrip.getByRole('link', { name: 'Open trip chat' }).click()
     await expect(page).toHaveURL(new RegExp(`/trips/${tripId}/chat$`))
     await expect(page.getByRole('heading', { name: 'Trip chat' })).toBeVisible()
 
