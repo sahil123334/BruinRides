@@ -13,6 +13,7 @@ Built for CS 35L at UCLA, Fall 2026.
 - Request a seat, and let drivers accept or decline requests
 - A "My Trips" dashboard for trips the user drives and trips they ride
 - "Looking for a Ride" posts and prefilled trip offers (local demo)
+- Profiles with major and year, and post-trip ratings between people who rode together
 
 **Planned**
 - Real-time group chat for each trip
@@ -324,6 +325,34 @@ restoration, requests without offers, prefilled offers, and recovery from failed
 requests. They also check Los Angeles times from a browser in another timezone.
 See the browser setup instructions below for installing Chromium and the ports
 used by the suite.
+
+### User Story 11: Profiles and ratings
+
+- **Profile** in the navbar opens `/users/me`, where you can set your major and
+  year. Anyone signed in can open `/users/:id` to see a person's name, major,
+  year, average rating and reviews (newest first, each linking to the rider and
+  the trip). Driver names on trip pages and rider names on the dashboard link to
+  profiles, so a driver can check a rider before accepting.
+- After a trip **departs**, everyone who rode (the driver and accepted riders) sees
+  **Rate your trip** on the trip page and can give each other person 1-5 stars
+  with an optional comment, once per trip. Cancelled trips can't be rated.
+
+| Endpoint | Behavior |
+| -------- | -------- |
+| `GET /api/users/:id/profile` | `{ id, name, major, year, average_rating, rating_count, reviews }`. 401, 400 or 404. |
+| `PATCH /api/me/profile` | Sets your `major` (up to 80 characters) and `year` (from a fixed list). 400 with `errors`. |
+| `GET /api/trips/:id/ratings/mine` | `{ can_rate, reason?, people: [{ id, name, role, rated }] }` for the signed-in user. |
+| `POST /api/trips/:id/ratings` | `{ ratee_id, stars, comment? }`. 201, or 400/401/403/404/409 with the reason. |
+
+- Rules live in `server/ratingRules.js` and the routes in `server/ratingRoutes.js`
+  (registered with one line in `app.js`). Data is in the `profiles` and `ratings`
+  tables; `UNIQUE (trip_id, rater_id, ratee_id)` and `CHECK (stars BETWEEN 1 AND 5)`
+  enforce the rules in the database too. `profilesStore.js` and `ratingsStore.js`
+  have Postgres and in-memory versions tested together, like the other stores.
+- Browser tests can't create a trip that already departed, so
+  `e2e/profilesRatings.spec.js` fakes the two rating endpoints for the rating form;
+  `server/test/ratings.test.js` covers the real rating rules end to end.
+
 
 ### User Story 12: Sort and advanced filters
 
