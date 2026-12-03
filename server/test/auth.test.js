@@ -1,6 +1,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const { newDb } = require("pg-mem");
+const jwt = require("jsonwebtoken");
 const { createApp } = require("../app");
 const { createSchema } = require("../db");
 const { createUsersStore } = require("../usersStore");
@@ -241,6 +242,22 @@ test("US-1: GET /api/auth/me with a tampered session cookie returns 401", async 
 
   const response = await fetch(`${url}/api/auth/me`, {
     headers: { Cookie: "bruinrides_session=not-a-real-token" },
+  });
+
+  assert.equal(response.status, 401);
+  assert.deepEqual(await response.json(), { error: "Please sign in first" });
+});
+
+// Old cookies only held a users-table row id. A teammate's "user 1" cookie from
+// their own in-memory users signed them in as whoever is user 1 in Supabase.
+test("US-1: a session cookie holding only a row id doesn't sign you in as that row's user", async (t) => {
+  const users = await freshUsersStore();
+  await users.create({ googleId: "google-jaivin", email: "jaivin@g.ucla.edu", name: "Jaivin", picture: null });
+  const url = await startServer(t, { users });
+  const oldCookie = jwt.sign({ sub: 1 }, "test-secret", { expiresIn: "7d" });
+
+  const response = await fetch(`${url}/api/auth/me`, {
+    headers: { Cookie: `bruinrides_session=${oldCookie}` },
   });
 
   assert.equal(response.status, 401);

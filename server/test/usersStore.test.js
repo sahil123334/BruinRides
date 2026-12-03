@@ -54,19 +54,6 @@ test("DB: findByGoogleId returns null for an unknown Google account", async () =
   assert.equal(await users.findByGoogleId("google-nobody"), null);
 });
 
-test("DB: findById returns the matching user", async () => {
-  const users = await freshStore();
-  await users.create(JOE);
-
-  assert.deepEqual(await users.findById(1), { id: 1, email: "joe@g.ucla.edu", name: "Joe Bruin", picture: null });
-});
-
-test("DB: findById returns null for an unknown id", async () => {
-  const users = await freshStore();
-
-  assert.equal(await users.findById(42), null);
-});
-
 test("DB: the same Google account can't be stored twice", async () => {
   const users = await freshStore();
   await users.create(JOE);

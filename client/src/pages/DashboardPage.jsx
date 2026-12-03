@@ -15,7 +15,7 @@ function DrivingTrip({ trip, onCancelled, onDecision, decidingId }) {
     <li className="trip-summary" aria-label={`${trip.origin} → ${trip.destination}`}>
       <h3><Link to={`/trips/${trip.id}`}>{trip.origin} → {trip.destination}</Link></h3>
       <p>
-        {departureFormat.format(new Date(trip.departure_time))} · <strong>{drivingStatus(trip)}</strong>
+        {departureFormat.format(new Date(trip.departure_time))} PT · <strong>{drivingStatus(trip)}</strong>
       </p>
       <p>{trip.seats_available} of {trip.seats_total} seats open · {accepted} accepted</p>
       {pending.length > 0 ? (
@@ -69,7 +69,7 @@ function RidingTrip({ request, trip }) {
   return (
     <li className="trip-summary" aria-label={`${trip.origin} → ${trip.destination}`}>
       <h3><Link to={`/trips/${trip.id}`}>{trip.origin} → {trip.destination}</Link></h3>
-      <p>{departureFormat.format(new Date(trip.departure_time))} · Driver: {trip.driver_name}</p>
+      <p>{departureFormat.format(new Date(trip.departure_time))} PT · Driver: {trip.driver_name}</p>
       <p>Request: <strong>{ridingStatus(request, trip)}</strong></p>
       {request.status === 'accepted' && (
         <div className="trip-actions">
