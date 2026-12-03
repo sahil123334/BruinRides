@@ -3,6 +3,7 @@ import { Link, useLocation, useParams } from 'react-router-dom'
 import { seatRequestState } from '../utils/seatRequestState.js'
 import { canManage } from '../utils/myTrips.js'
 import CancelTripButton from '../components/CancelTripButton.jsx'
+import RateTripSection from '../components/RateTripSection.jsx'
 
 const departureFormat = new Intl.DateTimeFormat('en-US', {
   timeZone: 'America/Los_Angeles',
@@ -220,7 +221,10 @@ function TripDetailPage() {
         <div>
           <dt>Driver</dt>
           <dd>
-            {isDriver ? `${trip.driver_name} (you)` : trip.driver_name}
+            {/* us11 , the driver's name opens their profile and ratings */}
+            <Link className="secondary-link" to={`/users/${trip.driver_id}`}>
+              {isDriver ? `${trip.driver_name} (you)` : trip.driver_name}
+            </Link>
           </dd>
         </div>
 
@@ -285,7 +289,7 @@ function TripDetailPage() {
           {actionError}
         </p>
       )}
-
+      {viewer && <RateTripSection tripId={trip.id} />}
       <div className="search-actions">
         <Link className="secondary-link" to="/trips">
           Browse trips
