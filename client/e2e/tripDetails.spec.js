@@ -5,8 +5,7 @@ import { test, expect } from '@playwright/test'
 test('a rider sees the full trip details and a Request a Seat button', async ({ page }) => {
   await page.goto('/trips/1')
 
-  await expect(page.getByRole('heading', { name: 'Trip details' })).toBeVisible()
-  await expect(page.getByText('UCLA (De Neve Turnaround) → LAX Terminal 4')).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'UCLA (De Neve Turnaround) → LAX Terminal 4' })).toBeVisible()
 
   const facts = page.locator('.trip-facts')
   await expect(facts.getByText('Jordan Lee')).toBeVisible()
@@ -32,7 +31,7 @@ test('the driver sees Edit and Cancel instead of Request a Seat on their own tri
 
   await expect(page.getByRole('heading', { name: 'Trip posted' })).toBeVisible()
   await expect(page.locator('.trip-facts').getByText('Demo Driver (you)')).toBeVisible()
-  await expect(page.getByText('No notes from the driver.')).toBeVisible()
+  await expect(page.locator('.trip-facts').getByText('Notes', { exact: true })).toHaveCount(0)
 
   await expect(page.getByRole('link', { name: 'Edit', exact: true })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Cancel' })).toBeVisible()

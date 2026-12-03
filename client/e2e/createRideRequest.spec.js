@@ -37,6 +37,9 @@ test('a rider posts a real ride request and returns to request browsing with con
 
   await expect(page).toHaveURL(/\/trips\?view=requests$/)
   await expect(page.getByText('Ride request posted.', { exact: true })).toBeVisible()
+  const firstResult = page.getByRole('list', { name: 'Ride requests' }).getByRole('listitem').first()
+  await expect(firstResult.getByRole('heading', { name: destination })).toBeVisible()
+  await expect(firstResult.getByText('Your new request')).toBeVisible()
   const search = await request.get(`/api/ride-requests?destination=${encodeURIComponent(destination)}`)
   expect(search.status()).toBe(200)
   expect(await search.json()).toEqual([created])
@@ -93,7 +96,7 @@ test('server validation errors appear beside the corresponding ride request fiel
   await page.getByRole('button', { name: 'Post ride request', exact: true }).click()
   const latest = page.getByLabel('Latest departure', { exact: false })
   await expect(latest).toHaveAttribute('aria-invalid', 'true')
-  await expect(latest).toHaveAccessibleDescription('Choose a later departure.')
+  await expect(latest).toHaveAccessibleDescription('Enter your departure window in Los Angeles time. Choose a later departure.')
   await expectValues(page)
 })
 

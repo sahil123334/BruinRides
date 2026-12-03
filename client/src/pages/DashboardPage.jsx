@@ -19,8 +19,8 @@ function DrivingTrip({ trip, onCancelled, onDecision, decidingId }) {
       </p>
       <p>{trip.seats_available} of {trip.seats_total} seats open · {accepted} accepted</p>
       {pending.length > 0 ? (
-        <div>
-          <p>{pending.length} pending {pending.length === 1 ? 'request' : 'requests'}:</p>
+        <div className="pending-requests">
+          <p><strong>{pending.length} pending {pending.length === 1 ? 'request' : 'requests'}:</strong></p>
           <ul className="request-list pending-request-list">
             {pending.map((request) => (
               <li key={request.id}>
@@ -177,7 +177,7 @@ function DashboardPage() {
 
   if (state.error) {
     return (
-      <section className="trip-page">
+      <section className="trip-page my-trips-page">
         <h1>My trips</h1>
         <p role="alert">{state.error}</p>
         <button className="primary-button" type="button" onClick={() => {
@@ -188,11 +188,11 @@ function DashboardPage() {
     )
   }
 
-  if (!state.data) return <section className="trip-page"><p role="status">Loading your trips...</p></section>
+  if (!state.data) return <section className="trip-page my-trips-page"><p role="status">Loading your trips...</p></section>
 
   const { driving, riding } = state.data
   return (
-    <section className="trip-page">
+    <section className="trip-page my-trips-page">
       <h1>My trips</h1>
       {actionError && <p className="form-error" role="alert">{actionError}</p>}
 

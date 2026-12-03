@@ -97,6 +97,7 @@ test('request searches preserve the selected tab and filters through history, re
   await expect(page.getByRole('tab', { name: 'Available Trips', exact: true })).toHaveAttribute('aria-selected', 'true')
   await expect(page.getByLabel('Destination', { exact: true })).toHaveValue(destination)
   await expect(page.getByLabel('Departure date', { exact: true })).toHaveValue('2099-06-03')
+  await page.getByText('Advanced filters', { exact: true }).click()
   await expect(page.getByLabel('Maximum price per seat ($)', { exact: true })).toBeVisible()
   await page.getByRole('tab', { name: 'Looking for a Ride', exact: true }).click()
   await expect(results(page).getByRole('heading')).toHaveText([`${destination} tomorrow`])

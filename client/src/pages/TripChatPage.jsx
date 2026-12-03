@@ -1,5 +1,6 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
+import { useAuth } from '../auth/AuthContext.jsx'
 
 const messageTimeFormat = new Intl.DateTimeFormat('en-US', {
   timeZone: 'America/Los_Angeles',
@@ -7,8 +8,60 @@ const messageTimeFormat = new Intl.DateTimeFormat('en-US', {
   timeStyle: 'short',
 })
 
+function ChatMessages({ messages, viewerId }) {
+  const list = useRef(null)
+  const shouldFollow = useRef(true)
+  const [showJump, setShowJump] = useState(false)
+  const latestId = messages.at(-1)?.id
+
+  useLayoutEffect(() => {
+    if (shouldFollow.current) list.current.scrollTop = list.current.scrollHeight
+  }, [latestId, messages.length])
+
+  function handleScroll(event) {
+    const { scrollTop, scrollHeight, clientHeight } = event.currentTarget
+    shouldFollow.current = scrollHeight - scrollTop - clientHeight <= 32
+    setShowJump(!shouldFollow.current)
+  }
+
+  function jumpToLatest() {
+    shouldFollow.current = true
+    list.current.scrollTop = list.current.scrollHeight
+    list.current.focus({ preventScroll: true })
+    setShowJump(false)
+  }
+
+  return (
+    <>
+      <ol ref={list} className="chat-messages" aria-label="Chat messages" aria-live="polite"
+        tabIndex={0} onScroll={handleScroll}>
+        {messages.map((item) => {
+          const ownMessage = viewerId != null && item.sender_id === viewerId
+          return (
+            <li className={ownMessage ? 'chat-message chat-message-own' : 'chat-message'} key={item.id}>
+              <div className="chat-message-heading">
+                <strong>{ownMessage ? 'You' : item.sender_name}</strong>
+                <time dateTime={item.created_at}>
+                  {messageTimeFormat.format(new Date(item.created_at))} PT
+                </time>
+              </div>
+              <p>{item.message}</p>
+            </li>
+          )
+        })}
+      </ol>
+      {showJump && (
+        <button className="secondary-button chat-jump" type="button" onClick={jumpToLatest}>
+          Jump to latest
+        </button>
+      )}
+    </>
+  )
+}
+
 function TripChatPage() {
   const { id } = useParams()
+  const { user } = useAuth()
   const [state, setState] = useState({ id: null, messages: null, error: '' })
   const [draft, setDraft] = useState('')
   const [sending, setSending] = useState(false)
@@ -95,9 +148,12 @@ function TripChatPage() {
   }
 
   return (
-    <section className="trip-page">
+    <section className="trip-page chat-card">
+      <Link className="trip-detail-back" to={`/trips/${id}`}>
+        <span aria-hidden="true">←</span>
+        Back to trip details
+      </Link>
       <h1>Trip chat</h1>
-      <p><Link className="secondary-link" to={`/trips/${id}`}>Back to trip details</Link></p>
 
       {state.error && <p className="form-error" role="alert">{state.error}</p>}
 
@@ -106,19 +162,7 @@ function TripChatPage() {
           {state.messages.length === 0 ? (
             <p className="muted" role="status">No messages yet.</p>
           ) : (
-            <ol className="chat-messages" aria-label="Chat messages" aria-live="polite">
-              {state.messages.map((item) => (
-                <li className="chat-message" key={item.id}>
-                  <div className="chat-message-heading">
-                    <strong>{item.sender_name}</strong>
-                    <time dateTime={item.created_at}>
-                      {messageTimeFormat.format(new Date(item.created_at))} PT
-                    </time>
-                  </div>
-                  <p>{item.message}</p>
-                </li>
-              ))}
-            </ol>
+            <ChatMessages key={id} messages={state.messages} viewerId={user?.id} />
           )}
 
           <form className="chat-form" onSubmit={handleSubmit}>
@@ -129,7 +173,7 @@ function TripChatPage() {
                 value={draft}
                 maxLength={1000}
                 onChange={(event) => setDraft(event.target.value)}
-                rows={3}
+                rows={2}
                 required
               />
             </div>

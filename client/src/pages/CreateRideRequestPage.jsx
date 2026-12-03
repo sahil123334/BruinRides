@@ -43,7 +43,7 @@ function CreateRideRequestPage() {
         return
       }
 
-      navigate('/trips?view=requests', { state: { rideRequestPosted: true } })
+      navigate('/trips?view=requests', { state: { postedRequestId: body.id } })
     } catch {
       setSubmitError('Unable to post your ride request. Please check your connection and try again.')
     } finally {
@@ -52,9 +52,8 @@ function CreateRideRequestPage() {
   }
 
   return (
-    <section className="trip-page" aria-labelledby="ride-request-title">
+    <section className="trip-page trip-form-page" aria-labelledby="ride-request-title">
       <h1 id="ride-request-title">Post a ride request</h1>
-      <p className="page-intro">Tell drivers where you need to go and your departure window. Enter all dates and times in Los Angeles time.</p>
       <form onSubmit={handleSubmit} noValidate>
         <div className="field">
           <label htmlFor="destination">Destination *</label>
@@ -63,17 +62,21 @@ function CreateRideRequestPage() {
             aria-invalid={Boolean(errors.destination)} aria-describedby={errors.destination ? 'destination-error' : undefined} />
           {errors.destination && <small className="field-error" id="destination-error">{errors.destination}</small>}
         </div>
-        {[
-          ['earliest_departure', 'Earliest departure'],
-          ['latest_departure', 'Latest departure'],
-        ].map(([name, label]) => (
-          <div className="field" key={name}>
-            <label htmlFor={name}>{label} *</label>
-            <input id={name} name={name} type="datetime-local" value={form[name]} onChange={handleChange}
-              aria-invalid={Boolean(errors[name])} aria-describedby={errors[name] ? `${name}-error` : undefined} />
-            {errors[name] && <small className="field-error" id={`${name}-error`}>{errors[name]}</small>}
-          </div>
-        ))}
+        <p className="page-intro" id="departure-time-hint">Enter your departure window in Los Angeles time.</p>
+        <div className="field-row">
+          {[
+            ['earliest_departure', 'Earliest departure'],
+            ['latest_departure', 'Latest departure'],
+          ].map(([name, label]) => (
+            <div className="field" key={name}>
+              <label htmlFor={name}>{label} *</label>
+              <input id={name} name={name} type="datetime-local" value={form[name]} onChange={handleChange}
+                aria-invalid={Boolean(errors[name])}
+                aria-describedby={errors[name] ? `departure-time-hint ${name}-error` : 'departure-time-hint'} />
+              {errors[name] && <small className="field-error" id={`${name}-error`}>{errors[name]}</small>}
+            </div>
+          ))}
+        </div>
         {submitError && <p className="submit-error" role="alert">{submitError}</p>}
         <button className="primary-button" type="submit" disabled={submitting}>
           {submitting ? 'Posting...' : 'Post ride request'}
