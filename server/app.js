@@ -16,6 +16,9 @@ const { createMemoryRideRequestsStore } = require("./rideRequestsStore");
 const { createMemorySeatRequestsStore } = require("./seatRequestsStore");
 const { createMemoryNotificationsStore } = require("./notificationsStore");
 const { createMemoryChatMessagesStore } = require("./chatMessagesStore");
+const { createMemoryProfilesStore } = require("./profilesStore");
+const { createMemoryRatingsStore } = require("./ratingsStore");
+const { registerRatingRoutes } = require("./ratingRoutes");
 
 function getCurrentUser(req) {
   // Set from the session cookie by the User Story 1 middleware in createApp.
@@ -50,6 +53,8 @@ function createApp({
   seatRequests = [],
   notifications = [],
   chatMessages = [],
+  profiles = [],
+  ratings = [],
   stores = {},
   currentUser = getCurrentUser,
   auth,
@@ -64,6 +69,8 @@ function createApp({
     seatRequests: stores.seatRequests || createMemorySeatRequestsStore(seatRequests),
     notifications: stores.notifications || createMemoryNotificationsStore(notifications),
     chatMessages: stores.chatMessages || createMemoryChatMessagesStore(chatMessages),
+    profiles: stores.profiles || createMemoryProfilesStore(profiles),
+    ratings: stores.ratings || createMemoryRatingsStore(ratings),
   };
   const notify = createNotifier(db.notifications);
   app.locals.notify = notify;
@@ -498,7 +505,8 @@ function createApp({
     if (!notification) return res.status(404).json({ error: "Notification not found" });
     return res.json(notification);
   });
-
+   // ---- User Story 11: Profiles and ratings (routes in ratingRoutes.js) ----
+  registerRatingRoutes(app, { db, getUser: (req) => signedInUser(currentUser, req), parseId });
   return app;
 }
 
