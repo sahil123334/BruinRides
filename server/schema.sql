@@ -68,3 +68,24 @@ CREATE TABLE IF NOT EXISTS chat_messages (
   message TEXT NOT NULL,
   created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+
+-- Major and year people fill in on their profile (User Story 11). user_id isn't a
+-- foreign key to users, same as trips: demo users don't have user rows.
+CREATE TABLE IF NOT EXISTS profiles (
+  user_id INTEGER PRIMARY KEY,
+  major TEXT NOT NULL DEFAULT '',
+  year TEXT NOT NULL DEFAULT ''
+);
+
+-- Post-trip ratings (User Story 11). One per rater, per person, per trip.
+CREATE TABLE IF NOT EXISTS ratings (
+  id SERIAL PRIMARY KEY,
+  trip_id INTEGER NOT NULL,
+  rater_id INTEGER NOT NULL,
+  rater_name TEXT NOT NULL,
+  ratee_id INTEGER NOT NULL,
+  stars INTEGER NOT NULL CHECK (stars BETWEEN 1 AND 5),
+  comment TEXT NOT NULL DEFAULT '',
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  UNIQUE (trip_id, rater_id, ratee_id)
+);
