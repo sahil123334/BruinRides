@@ -8,6 +8,8 @@ const { createRideRequestsStore } = require("./rideRequestsStore");
 const { createSeatRequestsStore } = require("./seatRequestsStore");
 const { createNotificationsStore } = require("./notificationsStore");
 const { createChatMessagesStore } = require("./chatMessagesStore");
+const { createProfilesStore } = require("./profilesStore");
+const { createRatingsStore } = require("./ratingsStore");
 
 // Load server/.env (built into Node 20.12+, no dotenv needed).
 try {
@@ -38,6 +40,8 @@ async function start() {
       seatRequests: createSeatRequestsStore(pool),
       notifications: createNotificationsStore(pool),
       chatMessages: createChatMessagesStore(pool),
+      profiles: createProfilesStore(pool),
+      ratings: createRatingsStore(pool),
     };
     console.log("Saving data in Postgres (DATABASE_URL).");
   } else {

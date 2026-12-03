@@ -3,6 +3,7 @@ import { Link, useLocation, useParams } from 'react-router-dom'
 import { seatRequestState } from '../utils/seatRequestState.js'
 import { canManage } from '../utils/myTrips.js'
 import CancelTripButton from '../components/CancelTripButton.jsx'
+import RateTripSection from '../components/RateTripSection.jsx'
 
 const departureFormat = new Intl.DateTimeFormat('en-US', {
   timeZone: 'America/Los_Angeles',
@@ -11,7 +12,7 @@ const departureFormat = new Intl.DateTimeFormat('en-US', {
 })
 
 async function loadViewer(signal) {
-  // A failed or signed-out lookup just means its not driver but doesnt' block page
+  // A failed or signed-out lookup just means the viewer isn't the driver.
   try {
     const response = await fetch('/api/me', { signal })
     return response.ok ? await response.json() : null
@@ -173,9 +174,14 @@ function TripDetailPage() {
   }
 
   const resultsSearch = state?.resultsSearch
-  const backTo = state?.fromNotifications ? '/notifications' : { pathname: '/trips', search: resultsSearch }
-  const backLabel = state?.fromNotifications ? 'Back to notifications'
-    : typeof resultsSearch === 'string' ? 'Back to results' : 'Browse trips'
+  const backTo = state?.fromNotifications
+    ? '/notifications'
+    : { pathname: '/trips', search: resultsSearch }
+  const backLabel = state?.fromNotifications
+    ? 'Back to notifications'
+    : typeof resultsSearch === 'string'
+      ? 'Back to results'
+      : 'Browse trips'
 
   if (error) {
     return (
@@ -187,6 +193,7 @@ function TripDetailPage() {
       </div>
     )
   }
+
   if (!trip) {
     return (
       <div className="detail-card">
@@ -201,7 +208,11 @@ function TripDetailPage() {
   const seatsText = trip.seats_total
     ? `${trip.seats_available} of ${trip.seats_total}`
     : String(trip.seats_available)
-  const confirmation = state?.posted ? 'Trip posted' : state?.edited ? 'Trip updated' : null
+  const confirmation = state?.posted
+    ? 'Trip posted'
+    : state?.edited
+      ? 'Trip updated'
+      : null
   const route = `${trip.origin} → ${trip.destination}`
   const canManageTrip = isDriver && canManage(trip)
 
@@ -218,7 +229,9 @@ function TripDetailPage() {
             <h1>{confirmation}</h1>
             <h2 className="trip-route">{route}</h2>
           </>
-        ) : <h1>{route}</h1>}
+        ) : (
+          <h1>{route}</h1>
+        )}
 
         {isCancelled && (
           <p className="trip-badge" role="note">
@@ -247,7 +260,11 @@ function TripDetailPage() {
           </div>
           <div>
             <dt>Driver</dt>
-            <dd>{isDriver ? `${trip.driver_name} (you)` : trip.driver_name}</dd>
+            <dd>
+              <Link className="secondary-link" to={`/users/${trip.driver_id}`}>
+                {isDriver ? `${trip.driver_name} (you)` : trip.driver_name}
+              </Link>
+            </dd>
           </div>
           {trip.notes && (
             <div className="trip-detail-notes">
@@ -291,6 +308,8 @@ function TripDetailPage() {
           </p>
         )}
       </div>
+
+      {viewer && <RateTripSection tripId={trip.id} />}
     </section>
   )
 }

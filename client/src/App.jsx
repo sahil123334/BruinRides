@@ -7,6 +7,7 @@ import NotificationsPage from './pages/NotificationsPage.jsx'
 import DashboardPage from './pages/DashboardPage.jsx'
 import EditTripPage from './pages/EditTripPage.jsx'
 import TripChatPage from './pages/TripChatPage.jsx'
+import ProfilePage from './pages/ProfilePage.jsx'
 import NotificationBell from './components/NotificationBell.jsx'
 import DemoUserSwitcher from './components/DemoUserSwitcher.jsx'
 import AccountMenu from './auth/AccountMenu.jsx'
@@ -34,6 +35,7 @@ function App() {
           <NavLink to="/trips/new">Post a trip</NavLink>
           <NavLink to="/ride-requests/new">Request a ride</NavLink>
           <NavLink to="/dashboard">My trips</NavLink>
+          <NavLink to="/users/me">Profile</NavLink>
           <NotificationBell />
           {import.meta.env.DEV && <DemoUserSwitcher />}
           <AccountMenu />
@@ -86,6 +88,14 @@ function App() {
             element={
               <RequireLogin action="see your trips">
                 <DashboardPage />
+              </RequireLogin>
+            }
+          />
+          <Route
+            path="/users/:id"
+            element={
+              <RequireLogin action="see profiles">
+                <ProfilePage />
               </RequireLogin>
             }
           />

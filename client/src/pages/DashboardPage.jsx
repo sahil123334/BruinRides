@@ -24,7 +24,8 @@ function DrivingTrip({ trip, onCancelled, onDecision, decidingId }) {
           <ul className="request-list pending-request-list">
             {pending.map((request) => (
               <li key={request.id}>
-                <span>{request.rider_name}</span>
+                {/* us11: check a rider's profile and ratings before accepting */}
+                <Link to={`/users/${request.rider_id}`}>{request.rider_name}</Link>
                 {canManage(trip) && (
                   <span className="request-actions">
                     <button
@@ -69,7 +70,7 @@ function RidingTrip({ request, trip }) {
   return (
     <li className="trip-summary" aria-label={`${trip.origin} → ${trip.destination}`}>
       <h3><Link to={`/trips/${trip.id}`}>{trip.origin} → {trip.destination}</Link></h3>
-      <p>{departureFormat.format(new Date(trip.departure_time))} PT · Driver: {trip.driver_name}</p>
+      <p>{departureFormat.format(new Date(trip.departure_time))} PT · Driver: <Link to={`/users/${trip.driver_id}`}>{trip.driver_name}</Link></p>
       <p>Request: <strong>{ridingStatus(request, trip)}</strong></p>
       {request.status === 'accepted' && (
         <div className="trip-actions">
