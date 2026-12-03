@@ -40,7 +40,9 @@ function NotificationsPage() {
         announceChange()
       }
     }
-    if (notification.trip_id) navigate(`/trips/${notification.trip_id}`)
+    if (notification.trip_id) {
+      navigate(`/trips/${notification.trip_id}`, { state: { fromNotifications: true } })
+    }
   }
 
   async function markAllRead() {
@@ -57,13 +59,16 @@ function NotificationsPage() {
   if (error) return <section className="detail-card"><p role="alert">{error}</p></section>
   if (!items) return <section className="detail-card"><p role="status">Loading notifications...</p></section>
 
-  const hasUnread = items.some((item) => !item.read)
+  const unreadCount = items.filter((item) => !item.read).length
 
   return (
-    <section className="detail-card">
+    <section className="detail-card notifications-page" aria-labelledby="notifications-title">
       <div className="notifications-header">
-        <h1>Notifications</h1>
-        {hasUnread && (
+        <div>
+          <h1 id="notifications-title">Notifications</h1>
+          {items.length > 0 && <p className="notifications-count muted" role="status">{unreadCount} unread</p>}
+        </div>
+        {unreadCount > 0 && (
           <button type="button" className="secondary-button" onClick={markAllRead}>
             Mark all as read
           </button>
@@ -73,12 +78,18 @@ function NotificationsPage() {
       {items.length === 0 ? (
         <p>No notifications yet. <Link to="/trips">Browse trips</Link></p>
       ) : (
-        <ul className="notification-list">
+        <ul className="notification-list" aria-label="Notifications">
           {items.map((item) => (
             <li key={item.id} className={item.read ? 'notification' : 'notification unread'}>
               <button type="button" onClick={() => markRead(item)}>
-                <span className="notification-message">{item.message}</span>
-                <span className="notification-time">{timeFormat.format(new Date(item.created_at))} PT</span>
+                <span className="notification-content">
+                  <span className="notification-message">{item.message}</span>
+                  <span className="notification-time">
+                    {!item.read && 'Unread · '}
+                    {timeFormat.format(new Date(item.created_at))} PT
+                  </span>
+                </span>
+                {item.trip_id && <span className="secondary-link notification-action">View trip</span>}
               </button>
             </li>
           ))}

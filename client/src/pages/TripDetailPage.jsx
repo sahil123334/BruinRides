@@ -172,12 +172,17 @@ function TripDetailPage() {
     }
   }
 
+  const resultsSearch = state?.resultsSearch
+  const backTo = state?.fromNotifications ? '/notifications' : { pathname: '/trips', search: resultsSearch }
+  const backLabel = state?.fromNotifications ? 'Back to notifications'
+    : typeof resultsSearch === 'string' ? 'Back to results' : 'Browse trips'
+
   if (error) {
     return (
       <div className="detail-card">
         <p role="alert">{error}</p>
-        <Link className="secondary-link" to="/trips">
-          Browse trips
+        <Link className="secondary-link" to={backTo}>
+          {backLabel}
         </Link>
       </div>
     )
@@ -196,104 +201,95 @@ function TripDetailPage() {
   const seatsText = trip.seats_total
     ? `${trip.seats_available} of ${trip.seats_total}`
     : String(trip.seats_available)
+  const confirmation = state?.posted ? 'Trip posted' : state?.edited ? 'Trip updated' : null
+  const route = `${trip.origin} → ${trip.destination}`
+  const canManageTrip = isDriver && canManage(trip)
+
   return (
-    <section className="detail-card">
-       <h1>{state?.posted ? 'Trip posted' : state?.edited ? 'Trip updated' : 'Trip details'}</h1>
-
-      <p className="trip-route">
-        {trip.origin} &rarr; {trip.destination}
-      </p>
-
-      {isCancelled && (
-        <p className="trip-badge" role="note">
-          This trip was cancelled.
-        </p>
-      )}
-
-      {!isCancelled && isFull && (
-        <p className="trip-badge" role="note">
-          This trip is full.
-        </p>
-      )}
-
-      <dl className="trip-facts">
-        <div>
-          <dt>Driver</dt>
-          <dd>
-            {isDriver ? `${trip.driver_name} (you)` : trip.driver_name}
-          </dd>
-        </div>
-
-        <div>
-          <dt>Departure</dt>
-          <dd>
-            {departureFormat.format(new Date(trip.departure_time))} PT
-          </dd>
-        </div>
-
-        <div>
-          <dt>Available seats</dt>
-          <dd>{seatsText}</dd>
-        </div>
-
-        <div>
-          <dt>Price per seat</dt>
-          <dd>${Number(trip.price).toFixed(2)}</dd>
-        </div>
-
-        <div className="wide">
-          <dt>Notes</dt>
-          <dd>
-            {trip.notes ? trip.notes : 'No notes from the driver.'}
-          </dd>
-        </div>
-      </dl>
-
-           {/* us7: edit opens the edit page, cancel asks to confirm first.
-          both only show while the trip is still upcoming and not cancelled */}
-      <div className="trip-actions">
-        {(isDriver || myRequest?.status === 'accepted') && (
-          <Link className="secondary-button" to={`/trips/${trip.id}/chat`}>
-            Open trip chat
-          </Link>
-        )}
-        {isDriver ? (
-          canManage(trip) && (
-            <>
-              <Link className="primary-button" to={`/trips/${trip.id}/edit`}>
-                Edit
-              </Link>
-              <CancelTripButton
-                tripId={trip.id}
-                onCancelled={(updated) =>
-                  setResult((current) => ({ ...current, trip: updated }))
-                }
-              />
-            </>
-          )
-        ) : (
-          <SeatRequestButton
-            state={seatRequestState({ trip, viewer, myRequest })}
-            busy={busy}
-            onAction={handleSeatAction}
-          />
-        )}
-      </div>
-
-      {actionError && (
-        <p className="form-error" role="alert">
-          {actionError}
-        </p>
-      )}
-
-      <div className="search-actions">
-        <Link className="secondary-link" to="/trips">
-          Browse trips
+    <section className="detail-card trip-detail-page">
+      <div className="trip-detail-summary">
+        <Link className="trip-detail-back" to={backTo}>
+          <span aria-hidden="true">←</span>
+          {backLabel}
         </Link>
 
-        <Link className="secondary-link" to="/trips/new">
-          Post a trip
-        </Link>
+        {confirmation ? (
+          <>
+            <h1>{confirmation}</h1>
+            <h2 className="trip-route">{route}</h2>
+          </>
+        ) : <h1>{route}</h1>}
+
+        {isCancelled && (
+          <p className="trip-badge" role="note">
+            This trip was cancelled.
+          </p>
+        )}
+
+        {!isCancelled && isFull && (
+          <p className="trip-badge" role="note">
+            This trip is full.
+          </p>
+        )}
+
+        <dl className="trip-facts">
+          <div>
+            <dt>Departure</dt>
+            <dd>{departureFormat.format(new Date(trip.departure_time))} PT</dd>
+          </div>
+          <div>
+            <dt>Available seats</dt>
+            <dd>{seatsText}</dd>
+          </div>
+          <div>
+            <dt>Price per seat</dt>
+            <dd>${Number(trip.price).toFixed(2)}</dd>
+          </div>
+          <div>
+            <dt>Driver</dt>
+            <dd>{isDriver ? `${trip.driver_name} (you)` : trip.driver_name}</dd>
+          </div>
+          {trip.notes && (
+            <div className="trip-detail-notes">
+              <dt>Notes</dt>
+              <dd>{trip.notes}</dd>
+            </div>
+          )}
+        </dl>
+
+        <div className="trip-actions">
+          {canManageTrip && (
+            <Link className="primary-button" to={`/trips/${trip.id}/edit`}>
+              Edit
+            </Link>
+          )}
+          {!isDriver && (
+            <SeatRequestButton
+              state={seatRequestState({ trip, viewer, myRequest })}
+              busy={busy}
+              onAction={handleSeatAction}
+            />
+          )}
+          {(isDriver || myRequest?.status === 'accepted') && (
+            <Link className="secondary-button" to={`/trips/${trip.id}/chat`}>
+              Open trip chat
+            </Link>
+          )}
+          {canManageTrip && (
+            <CancelTripButton
+              tripId={trip.id}
+              onCancelled={(updated) =>
+                setResult((current) => ({ ...current, trip: updated }))
+              }
+            />
+          )}
+        </div>
+
+        {actionError && (
+          <p className="form-error" role="alert">
+            {actionError}
+          </p>
+        )}
       </div>
     </section>
   )

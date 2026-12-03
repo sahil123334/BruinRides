@@ -105,7 +105,14 @@ test('cancelling asks to confirm, then marks the trip cancelled and notifies the
   const riding = page.getByRole('list', { name: "Seats you've requested" })
   await expect(riding.getByRole('listitem', { name: 'UCLA → Cancel Beach' })).toContainText('Trip cancelled')
   await page.goto('/notifications')
-  await expect(page.getByText('Your trip UCLA → Cancel Beach was cancelled by the driver.')).toBeVisible()
+  const notification = page.getByRole('button', { name: /Your trip UCLA → Cancel Beach was cancelled by the driver/ })
+  await expect(notification).toContainText('Unread')
+  await notification.getByText('View trip', { exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'UCLA → Cancel Beach' })).toBeVisible()
+  await page.getByRole('link', { name: 'Back to notifications' }).click()
+  await expect(page).toHaveURL(/\/notifications$/)
+  await expect(notification).toBeVisible()
+  await expect(notification).not.toContainText('Unread')
 })
 
 test('the driver can cancel straight from the dashboard', async ({ page }) => {
