@@ -241,6 +241,28 @@ function createApp({
     }
     return res.json(trip);
   });
+
+  // Only signed-in viewers can see who has a confirmed seat. Pending and
+  // declined requests stay private to the driver and requester.
+  app.get("/api/trips/:id/participants", async (req, res) => {
+    const user = signedInUser(currentUser, req);
+    if (!user) return res.status(401).json({ error: "Sign in to see trip participants." });
+
+    const id = parseId(req.params.id);
+    if (!id) return res.status(400).json({ error: "Invalid trip id" });
+    const trip = await db.trips.get(id);
+    if (!trip) return res.status(404).json({ error: "Trip not found" });
+
+    const requests = await db.seatRequests.listForTrip(id);
+    const participants = [
+      { id: trip.driver_id, name: trip.driver_name, role: "driver" },
+      ...requests
+        .filter((request) => request.status === "accepted" && request.rider_id !== trip.driver_id)
+        .map((request) => ({ id: request.rider_id, name: request.rider_name, role: "rider" })),
+    ];
+    return res.json({ participants });
+  });
+
   // ---- User Story 7: My trips dashboard ----
 
   // the only fields a driver is allowed to edit. id, driver, status and open seats

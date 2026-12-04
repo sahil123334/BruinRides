@@ -215,7 +215,9 @@ npm run build
   (`price` in dollars, `seats_available`).
 ### User Story 4: View trip details
 - /trips/:id shows the driver, route, departure (in Los Angeles time), available seats out of the total, price per seat, and the driver's notes.
+- Signed-in viewers can also see accepted riders on the trip detail page; rider names link to their profiles. Pending and declined requests aren't included.
 - GET /api/trips/:id returns the trip, HTTP 404 for an unknown trip, or HTTP 400 for an ID that isn't a positive integer.
+- GET /api/trips/:id/participants returns the driver and accepted riders to signed-in viewers. Returns HTTP 401 when signed out, 400 for an invalid ID, or 404 for an unknown trip.
 - GET /api/me returns the signed-in user's { id, name }, or HTTP 401 when nobody is signed in. The page compares this ID with the trip's driver_id.
 - The driver sees Edit and Cancel on their own trip. Everyone else sees Request a Seat, disabled when the trip is full or cancelled. User Story 7 wires up Edit and Cancel, and User Story 5 wires up Request a Seat.
 - Once User Story 1 lands, its middleware only needs to set req.user; /api/me and the detail page then work with real accounts.

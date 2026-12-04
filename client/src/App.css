@@ -214,6 +214,12 @@
 .trip-facts dd { margin: 0; overflow-wrap: anywhere; }
 .trip-facts .wide { grid-column: 1 / -1; }
 .secondary-link { color: var(--link); }
+.trip-participants { margin-top: 24px; padding-top: 18px; border-top: 1px solid var(--border); }
+.trip-participants h2 { margin: 0 0 12px; font-size: 1.1rem; }
+.trip-participants-message { margin: 0; color: var(--muted); }
+.trip-participant-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.trip-participant-list li { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.trip-participant-you { padding: 2px 8px; border-radius: 999px; background: var(--hover-bg); color: var(--muted); font-size: 0.8rem; }
 
 .trip-route { font-size: 18px; margin: 0; overflow-wrap: anywhere; }
 .trip-badge { display: inline-block; margin: 12px 0 0; padding: 4px 10px; border-radius: var(--radius); background: var(--danger-bg); color: var(--danger); font-weight: 600; }
