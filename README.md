@@ -222,6 +222,51 @@ npm run build
 - The driver sees Edit and Cancel on their own trip. Everyone else sees Request a Seat, disabled when the trip is full or cancelled. User Story 7 wires up Edit and Cancel, and User Story 5 wires up Request a Seat.
 - Once User Story 1 lands, its middleware only needs to set req.user; /api/me and the detail page then work with real accounts.
 
+### User Story 5: Request a seat
+
+- On `/trips/:id`, a signed-in rider clicks **Request a Seat** to create a
+  pending request; the button becomes **Withdraw request**. Accepted or declined
+  requests show as "Seat confirmed" / "Request declined".
+- Requests are blocked (HTTP 409 with an `error`) when the user is the driver,
+  already has a request on the trip, or the trip is full, cancelled, or departed.
+  Pending requests do **not** use up seats; User Story 6 decrements
+  `seats_available` when it accepts.
+
+| Endpoint | Behavior |
+| -------- | -------- |
+| `POST /api/trips/:id/seat-requests` | Creates a pending request. 201, 400, 401, 404, or 409. |
+| `GET /api/trips/:id/seat-requests/mine` | The signed-in user's request on the trip, or `null`. |
+| `GET /api/trips/:id/seat-requests` | Driver only (403 otherwise): every request on the trip. |
+| `DELETE /api/seat-requests/:id` | Withdraws your own pending request. 204, 404, or 409. |
+
+Seat requests are saved in the `seat_requests` table with fields
+`id, trip_id, rider_id, rider_name, status, created_at`.
+
+### User Story 6: Accept or decline seat requests
+
+- Drivers can accept or decline pending requests from **My trips**. Accepting
+  reserves one available seat; the server rejects decisions for full trips,
+  non-pending requests, cancelled trips, or trips that have departed.
+- Before departure, drivers can remove an accepted rider from **My trips**.
+  This releases their seat, removes their trip chat access, and notifies them.
+- Riders see updated request status in **My trips** and on an open trip detail
+  page; those views refresh periodically while visible.
+- Accepting, declining, or removing a rider creates a notification for them.
+
+| Endpoint | Behavior |
+| -------- | -------- |
+| `POST /api/seat-requests/:id/accept` | Driver accepts a pending request. 200, 400, 401, 403, 404, or 409. |
+| `POST /api/seat-requests/:id/decline` | Driver declines a pending request. 200, 400, 401, 403, 404, or 409. |
+| `DELETE /api/trips/:id/seat-requests/:requestId` | Driver removes an accepted rider before departure, releases the seat, and notifies the rider. 200, 400, 401, 403, 404, or 409. |
+
+### Demo: testing as two users
+
+With `DEMO_AUTH=1`, the dev build shows a **Demo user** dropdown in the navbar.
+Post a trip as Demo Driver, switch to Demo User 201 to request a seat, then
+switch back to see the notification. This sends an `X-Demo-User-Id` header that
+the server only honours in demo mode. Delete `DemoUserSwitcher.jsx`,
+`utils/demoUser.js`, and the header check in `getCurrentUser` once real login exists.
+
 ### User Story 7: My trips dashboard
 
 - `/dashboard` ("My trips" in the navbar) has two sections. **Driving** lists
@@ -250,6 +295,40 @@ npm run build
 - The rules live in `server/tripManagement.js` and `client/src/utils/myTrips.js`
   as plain functions with unit tests. The shared form lives in
   `client/src/components/TripForm.jsx`.
+
+### User Story 8: Trip group chat
+
+- Drivers and accepted riders can open a trip chat from **My trips** or the trip
+  details page. Other users receive HTTP 403, including riders with pending or
+  declined requests.
+- Messages show the sender name and timestamp. The open chat refreshes every
+  second while visible so new messages show up for other participants.
+- Chat messages are saved in the `chat_messages` table, so history survives
+  server restarts.
+
+| Endpoint | Behavior |
+| -------- | -------- |
+| `GET /api/trips/:id/chat/messages` | Returns `{ messages }` for the driver or an accepted rider. 200, 400, 401, 403, or 404. |
+| `POST /api/trips/:id/chat/messages` | Saves a trimmed message of up to 1000 characters with sender and timestamp. 201, 400, 401, 403, or 404. |
+
+### User Story 9: Request notifications
+
+- The navbar shows **Notifications** with an unread badge (refreshes every 10s
+  and on navigation). `/notifications` lists them newest first; clicking one marks
+  it read and opens the trip. **Mark all as read** clears the badge.
+- Already sent automatically: request submitted and withdrawn (to the driver).
+- **For US6 and US7:** call the helpers on `app.locals.notify` in your routes:
+  - `notify.seatRequestStatusChanged(trip, request)` after setting
+    `request.status` to `"accepted"` or `"declined"` (notifies the rider).
+  - `notify.tripCancelled(trip, app.locals.seatRequests)` after cancelling
+    (notifies every pending/accepted rider once).
+
+| Endpoint | Behavior |
+| -------- | -------- |
+| `GET /api/notifications` | The signed-in user's notifications, newest first. |
+| `GET /api/notifications/unread-count` | `{ count }` |
+| `POST /api/notifications/:id/read` | Marks one read (404 if not yours). |
+| `POST /api/notifications/read-all` | Marks all read. 204. |
 
 ### User Story 10: Looking for a Ride
 
@@ -420,81 +499,3 @@ npm run dev
 ## Team
 Sahil Reddy, Jaivin Phabiani, Shreyam Battacharya, Akhil Byju, Raghav Arul
 
-### User Story 5: Request a seat
-
-- On `/trips/:id`, a signed-in rider clicks **Request a Seat** to create a
-  pending request; the button becomes **Withdraw request**. Accepted or declined
-  requests show as "Seat confirmed" / "Request declined".
-- Requests are blocked (HTTP 409 with an `error`) when the user is the driver,
-  already has a request on the trip, or the trip is full, cancelled, or departed.
-  Pending requests do **not** use up seats; User Story 6 decrements
-  `seats_available` when it accepts.
-
-| Endpoint | Behavior |
-| -------- | -------- |
-| `POST /api/trips/:id/seat-requests` | Creates a pending request. 201, 400, 401, 404, or 409. |
-| `GET /api/trips/:id/seat-requests/mine` | The signed-in user's request on the trip, or `null`. |
-| `GET /api/trips/:id/seat-requests` | Driver only (403 otherwise): every request on the trip. |
-| `DELETE /api/seat-requests/:id` | Withdraws your own pending request. 204, 404, or 409. |
-
-Seat requests are saved in the `seat_requests` table with fields
-`id, trip_id, rider_id, rider_name, status, created_at`.
-
-### User Story 6: Accept or decline seat requests
-
-- Drivers can accept or decline pending requests from **My trips**. Accepting
-  reserves one available seat; the server rejects decisions for full trips,
-  non-pending requests, cancelled trips, or trips that have departed.
-- Before departure, drivers can remove an accepted rider from **My trips**.
-  This releases their seat, removes their trip chat access, and notifies them.
-- Riders see updated request status in **My trips** and on an open trip detail
-  page; those views refresh periodically while visible.
-- Accepting, declining, or removing a rider creates a notification for them.
-
-| Endpoint | Behavior |
-| -------- | -------- |
-| `POST /api/seat-requests/:id/accept` | Driver accepts a pending request. 200, 400, 401, 403, 404, or 409. |
-| `POST /api/seat-requests/:id/decline` | Driver declines a pending request. 200, 400, 401, 403, 404, or 409. |
-| `DELETE /api/trips/:id/seat-requests/:requestId` | Driver removes an accepted rider before departure, releases the seat, and notifies the rider. 200, 400, 401, 403, 404, or 409. |
-
-### User Story 8: Trip group chat
-
-- Drivers and accepted riders can open a trip chat from **My trips** or the trip
-  details page. Other users receive HTTP 403, including riders with pending or
-  declined requests.
-- Messages show the sender name and timestamp. The open chat refreshes every
-  second while visible so new messages show up for other participants.
-- Chat messages are saved in the `chat_messages` table, so history survives
-  server restarts.
-
-| Endpoint | Behavior |
-| -------- | -------- |
-| `GET /api/trips/:id/chat/messages` | Returns `{ messages }` for the driver or an accepted rider. 200, 400, 401, 403, or 404. |
-| `POST /api/trips/:id/chat/messages` | Saves a trimmed message of up to 1000 characters with sender and timestamp. 201, 400, 401, 403, or 404. |
-
-### User Story 9: Request notifications
-
-- The navbar shows **Notifications** with an unread badge (refreshes every 10s
-  and on navigation). `/notifications` lists them newest first; clicking one marks
-  it read and opens the trip. **Mark all as read** clears the badge.
-- Already sent automatically: request submitted and withdrawn (to the driver).
-- **For US6 and US7:** call the helpers on `app.locals.notify` in your routes:
-  - `notify.seatRequestStatusChanged(trip, request)` after setting
-    `request.status` to `"accepted"` or `"declined"` (notifies the rider).
-  - `notify.tripCancelled(trip, app.locals.seatRequests)` after cancelling
-    (notifies every pending/accepted rider once).
-
-| Endpoint | Behavior |
-| -------- | -------- |
-| `GET /api/notifications` | The signed-in user's notifications, newest first. |
-| `GET /api/notifications/unread-count` | `{ count }` |
-| `POST /api/notifications/:id/read` | Marks one read (404 if not yours). |
-| `POST /api/notifications/read-all` | Marks all read. 204. |
-
-### Demo: testing as two users
-
-With `DEMO_AUTH=1`, the dev build shows a **Demo user** dropdown in the navbar.
-Post a trip as Demo Driver, switch to Demo User 201 to request a seat, then
-switch back to see the notification. This sends an `X-Demo-User-Id` header that
-the server only honours in demo mode. Delete `DemoUserSwitcher.jsx`,
-`utils/demoUser.js`, and the header check in `getCurrentUser` once real login exists.
