@@ -445,14 +445,17 @@ Seat requests are saved in the `seat_requests` table with fields
 - Drivers can accept or decline pending requests from **My trips**. Accepting
   reserves one available seat; the server rejects decisions for full trips,
   non-pending requests, cancelled trips, or trips that have departed.
+- Before departure, drivers can remove an accepted rider from **My trips**.
+  This releases their seat, removes their trip chat access, and notifies them.
 - Riders see updated request status in **My trips** and on an open trip detail
-  page; those views refresh every two seconds while visible.
-- Each decision creates a notification for the rider.
+  page; those views refresh periodically while visible.
+- Accepting, declining, or removing a rider creates a notification for them.
 
 | Endpoint | Behavior |
 | -------- | -------- |
 | `POST /api/seat-requests/:id/accept` | Driver accepts a pending request. 200, 400, 401, 403, 404, or 409. |
 | `POST /api/seat-requests/:id/decline` | Driver declines a pending request. 200, 400, 401, 403, 404, or 409. |
+| `DELETE /api/trips/:id/seat-requests/:requestId` | Driver removes an accepted rider before departure, releases the seat, and notifies the rider. 200, 400, 401, 403, 404, or 409. |
 
 ### User Story 8: Trip group chat
 

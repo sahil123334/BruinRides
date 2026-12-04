@@ -10,8 +10,8 @@ function fromRow(row) {
 
 function createNotificationsStore(pool) {
   return {
-    async add({ userId, type, message, tripId = null }) {
-      const { rows } = await pool.query(
+    async add({ userId, type, message, tripId = null }, queryable = pool) {
+      const { rows } = await queryable.query(
         "INSERT INTO notifications (user_id, type, message, trip_id) VALUES ($1, $2, $3, $4) RETURNING *",
         [userId, type, message, tripId ?? null],
       );

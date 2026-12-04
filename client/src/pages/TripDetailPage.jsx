@@ -130,14 +130,14 @@ function TripDetailPage() {
     return () => controller.abort()
   }, [id])
 
-  // Keep an open rider view current while a driver responds from My trips.
+  // Keep an open rider view current while a driver responds or removes a rider.
   useEffect(() => {
     if (
       result.id !== id ||
       tripId === undefined ||
       viewerId === undefined ||
       viewerId === tripDriverId ||
-      requestStatus !== 'pending'
+      (requestStatus !== 'pending' && requestStatus !== 'accepted')
     ) return undefined
 
     let active = true
@@ -173,7 +173,7 @@ function TripDetailPage() {
     const refreshWhenVisible = () => {
       if (document.visibilityState !== 'hidden') refreshRequestStatus()
     }
-    const timer = setInterval(refreshRequestStatus, 2000)
+    const timer = setInterval(refreshRequestStatus, requestStatus === 'pending' ? 2000 : 5000)
     document.addEventListener('visibilitychange', refreshWhenVisible)
     window.addEventListener('focus', refreshWhenVisible)
     return () => {

@@ -8,8 +8,8 @@ function fromRow(row) {
 }
 
 function createSeatRequestsStore(pool) {
-  async function one(sql, params) {
-    const { rows } = await pool.query(sql, params);
+  async function one(sql, params, queryable = pool) {
+    const { rows } = await queryable.query(sql, params);
     return fromRow(rows[0]);
   }
   async function many(sql, params) {
@@ -39,6 +39,14 @@ function createSeatRequestsStore(pool) {
     },
     remove(id) {
       return one("DELETE FROM seat_requests WHERE id = $1 RETURNING *", [id]);
+    },
+    // A driver can remove a rider only if this request still holds an accepted seat.
+    removeAccepted(id, tripId, queryable = pool) {
+      return one(
+        "DELETE FROM seat_requests WHERE id = $1 AND trip_id = $2 AND status = 'accepted' RETURNING *",
+        [id, tripId],
+        queryable,
+      );
     },
     // Only a pending request changes, so a double-clicked Accept can't count twice.
     decide(id, status) {
@@ -88,6 +96,12 @@ function createMemorySeatRequestsStore(seatRequests) {
     async remove(id) {
       const request = get(id);
       if (!request) return null;
+      seatRequests.splice(seatRequests.indexOf(request), 1);
+      return request;
+    },
+    async removeAccepted(id, tripId) {
+      const request = get(id);
+      if (!request || request.trip_id !== tripId || request.status !== "accepted") return null;
       seatRequests.splice(seatRequests.indexOf(request), 1);
       return request;
     },

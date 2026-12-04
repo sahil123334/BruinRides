@@ -297,10 +297,14 @@ a.primary-button, a.danger-button { display: inline-block; text-decoration: none
 .pending-request-list { padding-left: 0; }
 .pending-request-list > li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 0; }
 .pending-request-list > li + li { border-top: 1px solid var(--border); }
+.accepted-riders { margin-top: 16px; }
+.accepted-rider-list { padding-left: 0; }
+.accepted-rider-list > li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 0; }
+.accepted-rider-list > li + li { border-top: 1px solid var(--border); }
 .pending-requests + .trip-actions { border-top: 1px solid var(--border); padding-top: 16px; }
 
 @media (max-width: 520px) {
-  .pending-request-list > li { align-items: flex-start; flex-direction: column; }
+  .pending-request-list > li, .accepted-rider-list > li { align-items: flex-start; flex-direction: column; }
 }
 .request-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .request-actions button { padding: 6px 10px; }

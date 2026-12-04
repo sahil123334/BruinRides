@@ -1,7 +1,7 @@
 const { createApp } = require("./app");
 const { googleVerifier } = require("./googleVerifier");
 const { Pool } = require("pg");
-const { createSchema } = require("./db");
+const { createSchema, withTransaction } = require("./db");
 const { createUsersStore } = require("./usersStore");
 const { createTripsStore } = require("./tripsStore");
 const { createRideRequestsStore } = require("./rideRequestsStore");
@@ -35,6 +35,7 @@ async function start() {
     await createSchema(pool);
     users = createUsersStore(pool);
     stores = {
+      transaction: (action) => withTransaction(pool, action),
       trips: createTripsStore(pool),
       rideRequests: createRideRequestsStore(pool),
       seatRequests: createSeatRequestsStore(pool),

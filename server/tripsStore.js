@@ -16,8 +16,8 @@ function fromRow(row) {
 }
 
 function createTripsStore(pool) {
-  async function one(sql, params) {
-    const { rows } = await pool.query(sql, params);
+  async function one(sql, params, queryable = pool) {
+    const { rows } = await queryable.query(sql, params);
     return fromRow(rows[0]);
   }
 
@@ -52,6 +52,14 @@ function createTripsStore(pool) {
       return one(
         "UPDATE trips SET seats_available = seats_available - 1 WHERE id = $1 AND seats_available > 0 RETURNING *",
         [id],
+      );
+    },
+    // Return one seat after an accepted rider leaves; never exceed total capacity.
+    returnSeat(id, queryable = pool) {
+      return one(
+        "UPDATE trips SET seats_available = LEAST(seats_total, seats_available + 1) WHERE id = $1 AND seats_available < seats_total RETURNING *",
+        [id],
+        queryable,
       );
     },
   };
@@ -99,6 +107,12 @@ function createMemoryTripsStore(trips) {
       const trip = find(id);
       if (!trip || trip.seats_available <= 0) return null;
       trip.seats_available -= 1;
+      return trip;
+    },
+    async returnSeat(id) {
+      const trip = find(id);
+      if (!trip || trip.seats_available >= trip.seats_total) return null;
+      trip.seats_available += 1;
       return trip;
     },
   };

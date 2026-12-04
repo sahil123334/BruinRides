@@ -72,6 +72,7 @@ function createApp({
     profiles: stores.profiles || createMemoryProfilesStore(profiles),
     ratings: stores.ratings || createMemoryRatingsStore(ratings),
   };
+  const transaction = stores.transaction || ((action) => action(null));
   const notify = createNotifier(db.notifications);
   app.locals.notify = notify;
   app.use(cors());
@@ -365,6 +366,51 @@ function createApp({
       return res.status(403).json({ error: "Only the driver can see this trip's requests." });
     }
     return res.json(await db.seatRequests.listForTrip(id));
+  });
+
+  // Drivers can remove a confirmed rider before departure. The request is
+  // deleted, one seat is released, and the rider is notified as one transaction.
+  app.delete("/api/trips/:id/seat-requests/:requestId", async (req, res) => {
+    const user = signedInUser(currentUser, req);
+    if (!user) return res.status(401).json({ error: "Sign in to manage trip participants." });
+
+    const tripId = parseId(req.params.id);
+    const requestId = parseId(req.params.requestId);
+    if (!tripId || !requestId) return res.status(400).json({ error: "Invalid trip or seat request id" });
+
+    const trip = await db.trips.get(tripId);
+    if (!trip) return res.status(404).json({ error: "Trip not found" });
+    const blocked = manageTripError(trip, user.id);
+    if (blocked) return res.status(blocked.status).json({ error: blocked.error });
+
+    const request = await db.seatRequests.get(requestId);
+    if (!request || request.trip_id !== tripId) return res.status(404).json({ error: "Seat request not found" });
+    if (request.status !== "accepted") {
+      return res.status(409).json({ error: "Only a rider with a confirmed seat can be removed." });
+    }
+
+    const result = await transaction(async (queryable) => {
+      const removed = await db.seatRequests.removeAccepted(requestId, tripId, queryable);
+      if (!removed) return null;
+
+      const updatedTrip = await db.trips.returnSeat(tripId, queryable);
+      if (!updatedTrip) {
+        const error = new Error("The accepted seat could not be released.");
+        error.code = "SEAT_RELEASE_FAILED";
+        throw error;
+      }
+      await notify.seatRequestRemoved(
+        updatedTrip,
+        removed,
+        (notification) => db.notifications.add(notification, queryable),
+      );
+      return { trip: updatedTrip, request: removed };
+    });
+
+    if (!result) {
+      return res.status(409).json({ error: "This rider no longer has a confirmed seat." });
+    }
+    return res.json(result);
   });
 
   app.post("/api/trips/:id/seat-requests", async (req, res) => {
