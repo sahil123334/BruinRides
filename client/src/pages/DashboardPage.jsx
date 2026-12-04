@@ -7,7 +7,7 @@ import { canManage, countByStatus, drivingStatus, ridingStatus } from '../utils/
 const departureFormat = new Intl.DateTimeFormat('en-US', {
   timeZone: 'America/Los_Angeles', dateStyle: 'medium', timeStyle: 'short',
 })
-function DrivingTrip({ trip, onCancelled, onDecision, onRemove, decidingId }) {
+function DrivingTrip({ trip, onCancelled, onDecision, onRemove, onHide, decidingId, hidingTripId }) {
   const pending = trip.requests.filter((request) => request.status === 'pending')
   const acceptedRequests = trip.requests.filter((request) => request.status === 'accepted')
   const accepted = countByStatus(trip.requests, 'accepted')
@@ -80,6 +80,14 @@ function DrivingTrip({ trip, onCancelled, onDecision, onRemove, decidingId }) {
       )}
       <div className="trip-actions">
         <Link className="secondary-button" to={`/trips/${trip.id}/chat`}>Open trip chat</Link>
+        <button
+          className="secondary-button"
+          type="button"
+          disabled={hidingTripId !== null}
+          onClick={() => onHide(trip.id)}
+        >
+          {hidingTripId === trip.id ? 'Hiding...' : 'Hide trip'}
+        </button>
         {canManage(trip) && (
           <>
             <Link className="primary-button" to={`/trips/${trip.id}/edit`}>Edit</Link>
@@ -91,17 +99,25 @@ function DrivingTrip({ trip, onCancelled, onDecision, onRemove, decidingId }) {
   )
 }
 
-function RidingTrip({ request, trip }) {
+function RidingTrip({ request, trip, onHide, hidingTripId }) {
   return (
     <li className="trip-summary" aria-label={`${trip.origin} → ${trip.destination}`}>
       <h3><Link to={`/trips/${trip.id}`}>{trip.origin} → {trip.destination}</Link></h3>
       <p>{departureFormat.format(new Date(trip.departure_time))} PT · Driver: <Link to={`/users/${trip.driver_id}`}>{trip.driver_name}</Link></p>
       <p>Request: <strong>{ridingStatus(request, trip)}</strong></p>
-      {request.status === 'accepted' && (
-        <div className="trip-actions">
+      <div className="trip-actions">
+        {request.status === 'accepted' && (
           <Link className="secondary-button" to={`/trips/${trip.id}/chat`}>Open trip chat</Link>
-        </div>
-      )}
+        )}
+        <button
+          className="secondary-button"
+          type="button"
+          disabled={hidingTripId !== null}
+          onClick={() => onHide(trip.id)}
+        >
+          {hidingTripId === trip.id ? 'Hiding...' : 'Hide trip'}
+        </button>
+      </div>
     </li>
   )
 }
@@ -110,6 +126,7 @@ function DashboardPage() {
   const [attempt, setAttempt] = useState(0)
   const [state, setState] = useState({ data: null, error: '' })
   const [decidingId, setDecidingId] = useState(null)
+  const [hidingTripId, setHidingTripId] = useState(null)
   const [actionError, setActionError] = useState('')
 
   useEffect(() => {
@@ -225,6 +242,32 @@ function DashboardPage() {
     }
   }
 
+  async function handleHide(tripId) {
+    setHidingTripId(tripId)
+    setActionError('')
+    try {
+      const response = await fetch(`/api/me/trips/${tripId}`, { method: 'DELETE' })
+      const body = await response.json().catch(() => ({}))
+      if (!response.ok) {
+        setActionError(body.error || 'Could not hide this trip. Please try again.')
+        return
+      }
+
+      setState((current) => ({
+        ...current,
+        data: {
+          ...current.data,
+          driving: current.data.driving.filter((trip) => trip.id !== tripId),
+          riding: current.data.riding.filter((item) => item.trip.id !== tripId),
+        },
+      }))
+    } catch {
+      setActionError('Could not reach the server. Please try again.')
+    } finally {
+      setHidingTripId(null)
+    }
+  }
+
   // swap the cancelled trip in place so the page updates w/o refetching
   function handleCancelled(updated) {
     setState((current) => ({
@@ -256,6 +299,7 @@ function DashboardPage() {
   return (
     <section className="trip-page my-trips-page">
       <h1>My trips</h1>
+      <p className="muted my-trips-hint">Hide trips from your list; someone else’s group chat message will bring them back.</p>
       {actionError && <p className="form-error" role="alert">{actionError}</p>}
 
       <section aria-labelledby="driving-title">
@@ -271,7 +315,9 @@ function DashboardPage() {
                 onCancelled={handleCancelled}
                 onDecision={handleDecision}
                 onRemove={handleRemove}
+                onHide={handleHide}
                 decidingId={decidingId}
+                hidingTripId={hidingTripId}
               />
             ))}
           </ul>
@@ -284,7 +330,15 @@ function DashboardPage() {
           <p>You haven't requested any seats yet. <Link to="/trips">Find a ride</Link></p>
         ) : (
           <ul className="trip-list" aria-label="Seats you've requested">
-            {riding.map(({ request, trip }) => <RidingTrip key={request.id} request={request} trip={trip} />)}
+            {riding.map(({ request, trip }) => (
+              <RidingTrip
+                key={request.id}
+                request={request}
+                trip={trip}
+                onHide={handleHide}
+                hidingTripId={hidingTripId}
+              />
+            ))}
           </ul>
         )}
       </section>

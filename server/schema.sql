@@ -69,6 +69,14 @@ CREATE TABLE IF NOT EXISTS chat_messages (
   created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
+-- A user can hide a trip from their own dashboard. Chat activity clears the
+-- hidden rows for everyone except the person who sent the new message.
+CREATE TABLE IF NOT EXISTS hidden_trips (
+  user_id INTEGER NOT NULL,
+  trip_id INTEGER NOT NULL,
+  PRIMARY KEY (user_id, trip_id)
+);
+
 -- Major and year people fill in on their profile (User Story 11). user_id isn't a
 -- foreign key to users, same as trips: demo users don't have user rows.
 CREATE TABLE IF NOT EXISTS profiles (

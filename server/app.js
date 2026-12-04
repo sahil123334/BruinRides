@@ -18,6 +18,7 @@ const { createMemoryNotificationsStore } = require("./notificationsStore");
 const { createMemoryChatMessagesStore } = require("./chatMessagesStore");
 const { createMemoryProfilesStore } = require("./profilesStore");
 const { createMemoryRatingsStore } = require("./ratingsStore");
+const { createMemoryHiddenTripsStore } = require("./hiddenTripsStore");
 const { registerRatingRoutes } = require("./ratingRoutes");
 
 function getCurrentUser(req) {
@@ -55,6 +56,7 @@ function createApp({
   chatMessages = [],
   profiles = [],
   ratings = [],
+  hiddenTrips = [],
   stores = {},
   currentUser = getCurrentUser,
   auth,
@@ -71,6 +73,7 @@ function createApp({
     chatMessages: stores.chatMessages || createMemoryChatMessagesStore(chatMessages),
     profiles: stores.profiles || createMemoryProfilesStore(profiles),
     ratings: stores.ratings || createMemoryRatingsStore(ratings),
+    hiddenTrips: stores.hiddenTrips || createMemoryHiddenTripsStore(hiddenTrips),
   };
   const transaction = stores.transaction || ((action) => action(null));
   const notify = createNotifier(db.notifications);
@@ -326,21 +329,40 @@ function createApp({
     if (!user) return res.status(401).json({ error: "Not signed in." });
 
     const byDeparture = (a, b) => new Date(a.departure_time) - new Date(b.departure_time) || a.id - b.id;
+    const hiddenTripIds = new Set(await db.hiddenTrips.listForUser(user.id));
     const allTrips = await db.trips.list();
 
     const driving = await Promise.all(
       allTrips
-        .filter((trip) => trip.driver_id === user.id)
+        .filter((trip) => trip.driver_id === user.id && !hiddenTripIds.has(trip.id))
         .sort(byDeparture)
         .map(async (trip) => ({ ...trip, requests: await db.seatRequests.listForTrip(trip.id) })),
     );
 
     const riding = (await db.seatRequests.listForRider(user.id))
       .map((request) => ({ request, trip: allTrips.find((trip) => trip.id === request.trip_id) }))
-      .filter((item) => item.trip)
+      .filter((item) => item.trip && !hiddenTripIds.has(item.trip.id))
       .sort((a, b) => byDeparture(a.trip, b.trip));
 
     return res.json({ driving, riding });
+  });
+
+  // Hide a trip from this user's dashboard without cancelling or deleting it.
+  app.delete("/api/me/trips/:id", async (req, res) => {
+    const user = signedInUser(currentUser, req);
+    if (!user) return res.status(401).json({ error: "Sign in to hide a trip." });
+
+    const id = parseId(req.params.id);
+    if (!id) return res.status(400).json({ error: "Invalid trip id" });
+    const trip = await db.trips.get(id);
+    if (!trip) return res.status(404).json({ error: "Trip not found" });
+
+    const isDriver = trip.driver_id === user.id;
+    const request = isDriver ? null : await db.seatRequests.findForRider(id, user.id);
+    if (!isDriver && !request) return res.status(404).json({ error: "Trip not found in your trips." });
+
+    await db.hiddenTrips.hide(user.id, id);
+    return res.status(204).end();
   });
   // ---- User Story 5: Request a seat ----
 
@@ -533,11 +555,15 @@ function createApp({
     const { error, message } = validateChatMessage(req.body);
     if (error) return res.status(400).json({ error });
 
-    const savedMessage = await db.chatMessages.create({
-      trip_id: trip.id,
-      sender_id: user.id,
-      sender_name: user.name || "UCLA Student",
-      message,
+    const savedMessage = await transaction(async (queryable) => {
+      const saved = await db.chatMessages.create({
+        trip_id: trip.id,
+        sender_id: user.id,
+        sender_name: user.name || "UCLA Student",
+        message,
+      }, queryable);
+      await db.hiddenTrips.unhideOthers(trip.id, user.id, queryable);
+      return saved;
     });
     return res.location(`/api/trips/${id}/chat/messages/${savedMessage.id}`)
       .status(201)

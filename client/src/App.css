@@ -140,6 +140,7 @@
 
 .trip-page { max-width: 600px; margin: 0 auto; }
 .trip-page h1, .detail-card h1 { margin: 0 0 12px; font-size: 28px; }
+.my-trips-hint { margin: -6px 0 16px; }
 .page-intro { margin: 0 0 24px; color: var(--muted); }
 
 .field {
