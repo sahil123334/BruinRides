@@ -17,8 +17,8 @@ function createChatMessagesStore(pool) {
       );
       return rows.map(fromRow);
     },
-    async create({ trip_id, sender_id, sender_name, message }) {
-      const { rows } = await pool.query(
+    async create({ trip_id, sender_id, sender_name, message }, queryable = pool) {
+      const { rows } = await queryable.query(
         "INSERT INTO chat_messages (trip_id, sender_id, sender_name, message) VALUES ($1, $2, $3, $4) RETURNING *",
         [trip_id, sender_id, sender_name, message],
       );

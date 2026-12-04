@@ -10,6 +10,7 @@ const { createNotificationsStore } = require("./notificationsStore");
 const { createChatMessagesStore } = require("./chatMessagesStore");
 const { createProfilesStore } = require("./profilesStore");
 const { createRatingsStore } = require("./ratingsStore");
+const { createHiddenTripsStore } = require("./hiddenTripsStore");
 
 // Load server/.env (built into Node 20.12+, no dotenv needed).
 try {
@@ -43,6 +44,7 @@ async function start() {
       chatMessages: createChatMessagesStore(pool),
       profiles: createProfilesStore(pool),
       ratings: createRatingsStore(pool),
+      hiddenTrips: createHiddenTripsStore(pool),
     };
     console.log("Saving data in Postgres (DATABASE_URL).");
   } else {

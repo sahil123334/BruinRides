@@ -277,10 +277,14 @@ the server only honours in demo mode. Delete `DemoUserSwitcher.jsx`,
 - The driver can **Edit** or **Cancel** an upcoming trip from the dashboard or
   the trip page. Edit opens `/trips/:id/edit`, which uses the same form as
   posting. Cancel asks for confirmation first.
+- Anyone on a trip can hide it from their own **My trips** list. Hiding does not
+  cancel or delete the trip; a message from another user in its group chat makes
+  it reappear for the users who hid it.
 
 | Endpoint | Behavior |
 | -------- | -------- |
 | `GET /api/me/trips` | `{ driving, riding }` for the signed-in user, earliest departure first. 401 when signed out. |
+| `DELETE /api/me/trips/:id` | Hides a trip from the signed-in driver's or rider's own list. 204, 400, 401, or 404. |
 | `PATCH /api/trips/:id` | Driver edits `origin`, `destination`, `departure_time`, `seats_total`, `price` or `notes`. 200, 400, 401, 403, 404 or 409. |
 | `POST /api/trips/:id/cancel` | Driver cancels the trip. Sets `status: "cancelled"` and notifies riders. 200, 401, 403, 404 or 409. |
 
@@ -303,6 +307,8 @@ the server only honours in demo mode. Delete `DemoUserSwitcher.jsx`,
   declined requests.
 - Messages show the sender name and timestamp. The open chat refreshes every
   second while visible so new messages show up for other participants.
+- Sending a message makes the trip reappear on other participants' **My trips**
+  lists if they had hidden it.
 - Chat messages are saved in the `chat_messages` table, so history survives
   server restarts.
 
@@ -498,4 +504,3 @@ npm run dev
 
 ## Team
 Sahil Reddy, Jaivin Phabiani, Shreyam Battacharya, Akhil Byju, Raghav Arul
-
