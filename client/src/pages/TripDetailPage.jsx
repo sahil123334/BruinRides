@@ -46,6 +46,14 @@ async function loadTrip(id, signal) {
   return response.json()
 }
 
+async function loadParticipants(id, signal) {
+  const response = await fetch(`/api/trips/${id}/participants`, { signal })
+  if (!response.ok) throw new Error('Could not load trip participants.')
+  const body = await response.json()
+  if (!Array.isArray(body.participants)) throw new Error('Trip participants response was invalid.')
+  return body.participants
+}
+
 function TripDetailPage() {
   const { id } = useParams()
   const { state } = useLocation()
@@ -54,6 +62,9 @@ function TripDetailPage() {
     trip: null,
     viewer: null,
     myRequest: null,
+    participants: null,
+    participantsLoading: false,
+    participantsError: false,
     error: null,
   })
   const [busy, setBusy] = useState(false)
@@ -71,9 +82,31 @@ function TripDetailPage() {
       loadViewer(controller.signal),
       loadMyRequest(id, controller.signal),
     ])
-      .then(([trip, viewer, myRequest]) => {
-        setResult({ id, trip, viewer, myRequest, error: null })
+      .then(async ([trip, viewer, myRequest]) => {
+        setResult({
+          id,
+          trip,
+          viewer,
+          myRequest,
+          participants: null,
+          participantsLoading: Boolean(viewer),
+          participantsError: false,
+          error: null,
+        })
         setActionError(null)
+        if (!viewer) return
+
+        try {
+          const participants = await loadParticipants(id, controller.signal)
+          setResult((current) => current.id === id
+            ? { ...current, participants, participantsLoading: false }
+            : current)
+        } catch (requestError) {
+          if (requestError.name === 'AbortError') return
+          setResult((current) => current.id === id
+            ? { ...current, participantsLoading: false, participantsError: true }
+            : current)
+        }
       })
       .catch((requestError) => {
         if (requestError.name === 'AbortError') return
@@ -82,20 +115,29 @@ function TripDetailPage() {
           ? 'Trip not found. It may have been removed or the link is wrong.'
           : 'Could not load this trip. Please try again.'
 
-        setResult({ id, trip: null, viewer: null, myRequest: null, error })
+        setResult({
+          id,
+          trip: null,
+          viewer: null,
+          myRequest: null,
+          participants: null,
+          participantsLoading: false,
+          participantsError: false,
+          error,
+        })
       })
 
     return () => controller.abort()
   }, [id])
 
-  // Keep an open rider view current while a driver responds from My trips.
+  // Keep an open rider view current while a driver responds or removes a rider.
   useEffect(() => {
     if (
       result.id !== id ||
       tripId === undefined ||
       viewerId === undefined ||
       viewerId === tripDriverId ||
-      requestStatus !== 'pending'
+      (requestStatus !== 'pending' && requestStatus !== 'accepted')
     ) return undefined
 
     let active = true
@@ -131,7 +173,7 @@ function TripDetailPage() {
     const refreshWhenVisible = () => {
       if (document.visibilityState !== 'hidden') refreshRequestStatus()
     }
-    const timer = setInterval(refreshRequestStatus, 2000)
+    const timer = setInterval(refreshRequestStatus, requestStatus === 'pending' ? 2000 : 5000)
     document.addEventListener('visibilitychange', refreshWhenVisible)
     window.addEventListener('focus', refreshWhenVisible)
     return () => {
@@ -143,11 +185,63 @@ function TripDetailPage() {
     }
   }, [id, result.id, tripId, tripDriverId, viewerId, requestStatus])
 
+  // Keep the confirmed rider list current when a driver accepts a request
+  // from another tab or someone returns to an open trip page.
+  useEffect(() => {
+    if (result.id !== id || viewerId === undefined) return undefined
+
+    let active = true
+    let controller
+
+    async function refreshParticipants() {
+      if (document.visibilityState === 'hidden') return
+      controller?.abort()
+      controller = new AbortController()
+      try {
+        const participants = await loadParticipants(id, controller.signal)
+        if (active) {
+          setResult((current) => current.id === id
+            ? { ...current, participants, participantsLoading: false, participantsError: false }
+            : current)
+        }
+      } catch (requestError) {
+        if (requestError.name === 'AbortError') return
+        if (active) {
+          setResult((current) => current.id === id
+            ? { ...current, participantsLoading: false, participantsError: current.participants === null }
+            : current)
+        }
+      }
+    }
+
+    const refreshWhenVisible = () => {
+      if (document.visibilityState !== 'hidden') refreshParticipants()
+    }
+    const timer = setInterval(refreshParticipants, 5000)
+    document.addEventListener('visibilitychange', refreshWhenVisible)
+    window.addEventListener('focus', refreshWhenVisible)
+    return () => {
+      active = false
+      controller?.abort()
+      clearInterval(timer)
+      document.removeEventListener('visibilitychange', refreshWhenVisible)
+      window.removeEventListener('focus', refreshWhenVisible)
+    }
+  }, [id, result.id, viewerId])
+
   // Ignore results that belong to a previously viewed trip.
   const { trip, viewer, myRequest, error } =
     result.id === id
       ? result
-      : { trip: null, viewer: null, myRequest: null, error: null }
+      : {
+          trip: null,
+          viewer: null,
+          myRequest: null,
+          participants: null,
+          participantsLoading: false,
+          participantsError: false,
+          error: null,
+        }
 
   // User Story 5: request a seat, or withdraw a pending request.
   async function handleSeatAction(action) {
@@ -215,6 +309,7 @@ function TripDetailPage() {
       : null
   const route = `${trip.origin} → ${trip.destination}`
   const canManageTrip = isDriver && canManage(trip)
+  const riders = result.participants?.filter((person) => person.role === 'rider') || []
 
   return (
     <section className="detail-card trip-detail-page">
@@ -307,6 +402,28 @@ function TripDetailPage() {
             {actionError}
           </p>
         )}
+
+        <section className="trip-participants" aria-labelledby="trip-participants-title">
+          <h2 id="trip-participants-title">Confirmed riders</h2>
+          {!viewer ? (
+            <p className="trip-participants-message">Sign in to see who has confirmed a seat.</p>
+          ) : result.participantsLoading && !result.participants ? (
+            <p className="trip-participants-message" role="status">Loading riders...</p>
+          ) : result.participantsError ? (
+            <p className="trip-participants-message" role="status">Could not load riders. Try refreshing the page.</p>
+          ) : riders.length === 0 ? (
+            <p className="trip-participants-message">No riders have confirmed a seat yet.</p>
+          ) : (
+            <ul className="trip-participant-list">
+              {riders.map((person) => (
+                <li key={person.id}>
+                  <Link className="secondary-link" to={`/users/${person.id}`}>{person.name}</Link>
+                  {person.id === viewer.id && <span className="trip-participant-you">You</span>}
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
       </div>
 
       {viewer && <RateTripSection tripId={trip.id} />}

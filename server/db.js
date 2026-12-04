@@ -9,4 +9,23 @@ async function createSchema(pool) {
   await pool.query(SCHEMA);
 }
 
-module.exports = { createSchema };
+async function withTransaction(pool, action) {
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    const result = await action(client);
+    await client.query("COMMIT");
+    return result;
+  } catch (error) {
+    try {
+      await client.query("ROLLBACK");
+    } catch {
+      // Keep the original error when rollback also fails.
+    }
+    throw error;
+  } finally {
+    client.release();
+  }
+}
+
+module.exports = { createSchema, withTransaction };

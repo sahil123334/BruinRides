@@ -8,6 +8,7 @@ const TYPES = {
   SEAT_REQUEST_WITHDRAWN: "seat_request_withdrawn",
   SEAT_REQUEST_ACCEPTED: "seat_request_accepted",
   SEAT_REQUEST_DECLINED: "seat_request_declined",
+  SEAT_REQUEST_REMOVED: "seat_request_removed",
   TRIP_CANCELLED: "trip_cancelled",
 };
 
@@ -53,6 +54,15 @@ function createNotifier(store) {
     });
   }
 
+  function seatRequestRemoved(trip, request, addNotification = add) {
+    return addNotification({
+      userId: request.rider_id,
+      type: TYPES.SEAT_REQUEST_REMOVED,
+      message: `Your confirmed seat on ${route(trip)} was removed by the driver.`,
+      tripId: trip.id,
+    });
+  }
+
   // For User Story 7: call after the driver cancels a trip. Notifies every
   // rider with a pending or accepted request, once each.
   function tripCancelled(trip, seatRequests) {
@@ -80,6 +90,7 @@ function createNotifier(store) {
     seatRequested,
     seatRequestWithdrawn,
     seatRequestStatusChanged,
+    seatRequestRemoved,
     tripCancelled,
   };
 }

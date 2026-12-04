@@ -7,8 +7,9 @@ import { canManage, countByStatus, drivingStatus, ridingStatus } from '../utils/
 const departureFormat = new Intl.DateTimeFormat('en-US', {
   timeZone: 'America/Los_Angeles', dateStyle: 'medium', timeStyle: 'short',
 })
-function DrivingTrip({ trip, onCancelled, onDecision, decidingId }) {
+function DrivingTrip({ trip, onCancelled, onDecision, onRemove, decidingId }) {
   const pending = trip.requests.filter((request) => request.status === 'pending')
+  const acceptedRequests = trip.requests.filter((request) => request.status === 'accepted')
   const accepted = countByStatus(trip.requests, 'accepted')
 
   return (
@@ -52,6 +53,30 @@ function DrivingTrip({ trip, onCancelled, onDecision, decidingId }) {
         </div>
       ) : (
         <p className="muted">No pending requests.</p>
+      )}
+      {acceptedRequests.length > 0 && (
+        <div className="accepted-riders">
+          <p><strong>Confirmed riders:</strong></p>
+          <ul className="request-list accepted-rider-list">
+            {acceptedRequests.map((request) => (
+              <li key={request.id}>
+                <Link to={`/users/${request.rider_id}`}>{request.rider_name}</Link>
+                {canManage(trip) && (
+                  <span className="request-actions">
+                    <button
+                      className="danger-button"
+                      type="button"
+                      disabled={decidingId !== null}
+                      onClick={() => onRemove(trip.id, request)}
+                    >
+                      {decidingId === request.id ? 'Removing...' : 'Remove rider'}
+                    </button>
+                  </span>
+                )}
+              </li>
+            ))}
+          </ul>
+        </div>
       )}
       <div className="trip-actions">
         <Link className="secondary-button" to={`/trips/${trip.id}/chat`}>Open trip chat</Link>
@@ -163,6 +188,43 @@ function DashboardPage() {
     }
   }
 
+  async function handleRemove(tripId, request) {
+    const confirmed = window.confirm(
+      `Remove ${request.rider_name} from this trip? Their seat will reopen and their trip chat access will end.`,
+    )
+    if (!confirmed) return
+
+    setDecidingId(request.id)
+    setActionError('')
+    try {
+      const response = await fetch(`/api/trips/${tripId}/seat-requests/${request.id}`, { method: 'DELETE' })
+      const body = await response.json().catch(() => ({}))
+      if (!response.ok) {
+        setActionError(body.error || 'Could not remove this rider. Please try again.')
+        return
+      }
+
+      setState((current) => ({
+        ...current,
+        data: {
+          ...current.data,
+          driving: current.data.driving.map((trip) => trip.id === body.trip.id
+            ? {
+                ...trip,
+                ...body.trip,
+                requests: trip.requests.filter((item) => item.id !== body.request.id),
+              }
+            : trip),
+        },
+      }))
+      window.dispatchEvent(new Event('notifications-changed'))
+    } catch {
+      setActionError('Could not reach the server. Please try again.')
+    } finally {
+      setDecidingId(null)
+    }
+  }
+
   // swap the cancelled trip in place so the page updates w/o refetching
   function handleCancelled(updated) {
     setState((current) => ({
@@ -208,6 +270,7 @@ function DashboardPage() {
                 trip={trip}
                 onCancelled={handleCancelled}
                 onDecision={handleDecision}
+                onRemove={handleRemove}
                 decidingId={decidingId}
               />
             ))}

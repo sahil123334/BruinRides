@@ -214,6 +214,12 @@
 .trip-facts dd { margin: 0; overflow-wrap: anywhere; }
 .trip-facts .wide { grid-column: 1 / -1; }
 .secondary-link { color: var(--link); }
+.trip-participants { margin-top: 24px; padding-top: 18px; border-top: 1px solid var(--border); }
+.trip-participants h2 { margin: 0 0 12px; font-size: 1.1rem; }
+.trip-participants-message { margin: 0; color: var(--muted); }
+.trip-participant-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.trip-participant-list li { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.trip-participant-you { padding: 2px 8px; border-radius: 999px; background: var(--hover-bg); color: var(--muted); font-size: 0.8rem; }
 
 .trip-route { font-size: 18px; margin: 0; overflow-wrap: anywhere; }
 .trip-badge { display: inline-block; margin: 12px 0 0; padding: 4px 10px; border-radius: var(--radius); background: var(--danger-bg); color: var(--danger); font-weight: 600; }
@@ -291,10 +297,14 @@ a.primary-button, a.danger-button { display: inline-block; text-decoration: none
 .pending-request-list { padding-left: 0; }
 .pending-request-list > li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 0; }
 .pending-request-list > li + li { border-top: 1px solid var(--border); }
+.accepted-riders { margin-top: 16px; }
+.accepted-rider-list { padding-left: 0; }
+.accepted-rider-list > li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 0; }
+.accepted-rider-list > li + li { border-top: 1px solid var(--border); }
 .pending-requests + .trip-actions { border-top: 1px solid var(--border); padding-top: 16px; }
 
 @media (max-width: 520px) {
-  .pending-request-list > li { align-items: flex-start; flex-direction: column; }
+  .pending-request-list > li, .accepted-rider-list > li { align-items: flex-start; flex-direction: column; }
 }
 .request-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .request-actions button { padding: 6px 10px; }
