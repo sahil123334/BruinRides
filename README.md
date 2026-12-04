@@ -145,9 +145,13 @@ Every store is tested twice with the same test file: once as the Postgres versio
 
 ![Class Diagram](docs/ClassDiagram.png)
 
+Shows the core data entities, their key fields, and relationships, including users, trips, ride and seat requests, notifications, chat, profiles, and ratings.
+
 ### Sequence Diagram
 
 ![Sequence Diagram](docs/SequenceDiagram.png)
+
+Shows how drivers and riders interact with the React client, Express API, Google Identity, and PostgreSQL across sign-in, trip search, seat requests, chat, notifications, and cancellation.
 
 ## API Reference
 
