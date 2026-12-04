@@ -141,7 +141,13 @@ Every store is tested twice with the same test file: once as the Postgres versio
 
 ## Diagrams
 
-<!-- TODO: teammates paste the architecture diagrams here, each with a short description -->
+### Class Diagram
+
+![Class Diagram](docs/ClassDiagram.png)
+
+### Sequence Diagram
+
+![Sequence Diagram](docs/SequenceDiagram.png)
 
 ## API Reference
 
